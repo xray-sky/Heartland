@@ -1,6 +1,12 @@
-# heartland
+# Heartland
 
+TODO placeholder 20261013 qrst
 
+## Project Proposal living document
+
+https://docs.google.com/document/d/1yI2B4yHnGbFjTyb6vV-FGl5RvD-2EkqN5XMAV_kF4IE/
+
+# Default content (to delete)
 
 ## Getting started
 
