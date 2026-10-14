@@ -2,11 +2,41 @@
 
 TODO placeholder 20261013 qrst
 
+## Purpose
+
+Heartland offers a new way to connect to a place, at neighborhood scale. 
+Somewhere between a guided tour and wandering alone, players are given just 
+enough guidance to get started, while retaining a feeling of discovery. By 
+allowing users to contribute their own locations for others to discover, 
+they become cheerleaders for their favorite places.
+
+## Goals
+
+* _Help people connect to their environment._
+  Visitors can find interesting spots outside the usual guidebook 
+  recommendations; locals can share their favorite spots and discover new 
+  places beyond their daily routes.
+* _Make the challenge fair and rewarding._
+  A find is confirmed by GPS when the player is within a set distance of 
+  the target. Players can see how they did on leaderboards for each place, 
+  which rank players by various hunt-related metrics.
+* _Keep it safe and community-driven._ 
+  Small penalties for forfeiting give players permission to abandon 
+  unreasonable or unsafe searches. The “heart” ranking system helps flag 
+  potentially problematic locations before a player accepts a search, and 
+  a leaderboard for highly ranked submitters rewards quality submissions.
+
 ## Project Proposal living document
 
 https://docs.google.com/document/d/1yI2B4yHnGbFjTyb6vV-FGl5RvD-2EkqN5XMAV_kF4IE/
 
-# Default content (to delete)
+## Repository structure
+
+At the moment, none to speak of. We've been allowed no time to think through it.
+
+# Default content 
+
+To delete as suggestions are worked through.
 
 ## Getting started
 
