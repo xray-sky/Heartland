@@ -34,6 +34,11 @@ https://docs.google.com/document/d/1yI2B4yHnGbFjTyb6vV-FGl5RvD-2EkqN5XMAV_kF4IE/
 
 At the moment, none to speak of. We've been allowed no time to think through it.
 
+/assets - build related assets - db initialization, sample data import & tools
+/doc - assorted project documentation. API ref, ER diagrams, etc.
+/reports - weekly status reports (markdown). no interdependencies with any other
+part of the repo.
+
 # Default content 
 
 To delete as suggestions are worked through.
