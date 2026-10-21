@@ -114,6 +114,26 @@ Use examples liberally, and show the expected output if you can. It's helpful to
 ## Support
 Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
 
+## Mobile app (`mobile/`)
+
+Expo (React Native + TypeScript) app, using Expo Router. **Pinned to Expo SDK 57**, the version the App Store's Expo Go supports. Don't upgrade Expo.
+
+### Run it
+Requirements: Node.js (LTS) and the Expo Go app on your phone.
+
+```bash
+cd mobile
+npm install
+npx expo start
+```
+
+Scan the QR code with your phone's camera to open the app in Expo Go. If your phone can't connect (common on eduroam), use `npx expo start --tunnel`.
+
+### Layout
+- `src/app/`: screens (each file is a route; `(tabs)/` holds Discover, Post and Ranks)
+- `src/components/`: shared UI
+- `src/constants/theme.ts`: colours and spacing from the Figma design
+
 ## Roadmap
 If you have ideas for releases in the future, it is a good idea to list them in the README.
 
