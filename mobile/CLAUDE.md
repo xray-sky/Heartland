@@ -2,8 +2,8 @@
 
 # heartland mobile app
 
-Gamified city-exploration app. iOS-first, tested in Expo Go. Expo SDK 57, Expo Router, TypeScript.
-Stay on SDK 57: the App Store Expo Go does not support newer SDKs yet. Never upgrade Expo.
+Gamified city-exploration app. iOS-first, tested in Expo Go. Expo SDK 58, Expo Router, TypeScript.
+Pinned to Expo SDK 58 to match Expo Go. Don't upgrade without checking Expo Go supports the new SDK first.
 
 ## Structure
 - src/app/                routes only Expo Router. tabs/ holds the 3 tab screens.

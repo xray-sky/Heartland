@@ -116,7 +116,7 @@ Tell people where they can go to for help. It can be any combination of an issue
 
 ## Mobile app (`mobile/`)
 
-Expo (React Native + TypeScript) app, using Expo Router. **Pinned to Expo SDK 57**, the version the App Store's Expo Go supports. Don't upgrade Expo.
+Expo (React Native + TypeScript) app, using Expo Router. Pinned to Expo SDK 58 to match the App Store version of Expo Go. Don’t upgrade without first checking Expo Go supports the new SDK.
 
 ### Run it
 Requirements: Node.js (LTS) and the Expo Go app on your phone.
