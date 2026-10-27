@@ -35,8 +35,8 @@ https://courses.cs.washington.edu/courses/cse403/26au/project/project.html#weekl
 ## Rian
 
 * *Last week’s goals*: Set up and document the RDS instance, load the DB tables, work on connecting the API server to RDS and setting up login/auth on the backend.
-* *Progress and issues*:
-* *Plans and goals for next week*:
+* *Progress and issues*: Set up the RDS database and loaded tables. Working on setting up IAM auth token generation so that the backend can connect to the database. Current issues are mostly with gitlab and understanding AWS architecture. User login and authentication is not yet set up.
+* *Plans and goals for next week*: For the next week I hope to work with Ray to get the backend to the point where front end can start using our backend implementation.
 
 ## Ray
 
