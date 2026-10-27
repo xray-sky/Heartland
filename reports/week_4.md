@@ -17,8 +17,8 @@ https://courses.cs.washington.edu/courses/cse403/26au/project/project.html#weekl
 ## Noah
 
 * *Last week’s goals*: Add wireframes for each clickable button/transition possible currently on the wireframes, make the prototype clickable through all wireframes.
-* *Progress and issues*:
-* *Plans and goals for next week*:
+* *Progress and issues*: Added wireframes that were planned and added transitions for the prototype. 
+* *Plans and goals for next week*: Plan to add several more wireframes, expanding the tab bar to also include a user's own list of spots, and wireframes for the process of posting a spot.
 
 ## Jason
 
