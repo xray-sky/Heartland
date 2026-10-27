@@ -8,11 +8,11 @@ https://courses.cs.washington.edu/courses/cse403/26au/project/project.html#weekl
 
 # Individual Contributions
 
-## Elliot
+## Elliott
 
 * *Last week’s goals*: wireframes for all possible transitions & clickability, fleshing out tabs for the front-end to correspond.
-* *Progress and issues*:
-* *Plans and goals for next week*:
+* *Progress and issues*: expo go SDK updates, mobile & web not compatible...had to force update to SDK 58.0. 
+* *Plans and goals for next week*: Fleshing out front-end to match Figma wireframes, expanding to 4 tabs and profile/your spots screen plan. 
 
 ## Noah
 
