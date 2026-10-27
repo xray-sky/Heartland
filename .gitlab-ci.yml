@@ -5,15 +5,39 @@
 # Container Scanning customization: https://docs.gitlab.com/user/application_security/container_scanning/#customizing-analyzer-behavior
 # Note that environment variables can be set in several places
 # See https://docs.gitlab.com/ci/variables/#cicd-variable-precedence
+#
+# the SAST and secret detection pipelines require a docker/kube executor
+#
+# stages:
+# - test
+# - secret-detection
+# sast:
+#  stage: test
+# include:
+# - template: Security/SAST.gitlab-ci.yml
+# - template: Security/Secret-Detection.gitlab-ci.yml
+# variables:
+#  SECRET_DETECTION_ENABLED: 'true'
+# secret_detection:
+#  stage: secret-detection
+
 stages:
-- test
-- secret-detection
-sast:
+  - lint
+  - test
+  - build
+backend-lint-job:
+  stage: lint
+  script:
+    - cd backend
+    - mvn checkstyle:check
+backend-build-job:
+  stage: build
+  script:
+    - cd backend
+    - mvn install
+    - mvn package
+backend-test-job:
   stage: test
-include:
-- template: Security/SAST.gitlab-ci.yml
-- template: Security/Secret-Detection.gitlab-ci.yml
-variables:
-  SECRET_DETECTION_ENABLED: 'true'
-secret_detection:
-  stage: secret-detection
+  script:
+    - cd backend
+    - mvn test
