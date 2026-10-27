@@ -2,7 +2,7 @@
 
 https://courses.cs.washington.edu/courses/cse403/26au/project/project.html#weekly-status-reports
 
-* *Last week’s goals*:
+* *Last week’s goals*: Begin setting up codebases, familiarize ourselves with the technologies we plan to use, and continue to create wireframes for the Figma prototype.
 * *Progress and issues*:
 * *Plans and goals for next week*:
 
@@ -10,19 +10,19 @@ https://courses.cs.washington.edu/courses/cse403/26au/project/project.html#weekl
 
 ## Elliot
 
-* *Last week’s goals*:
+* *Last week’s goals*: wireframes for all possible transitions & clickability, fleshing out tabs for the front-end to correspond.
 * *Progress and issues*:
 * *Plans and goals for next week*:
 
 ## Noah
 
-* *Last week’s goals*:
+* *Last week’s goals*: Add wireframes for each clickable button/transition possible currently on the wireframes, make the prototype clickable through all wireframes.
 * *Progress and issues*:
 * *Plans and goals for next week*:
 
 ## Jason
 
-* *Last week’s goals*:
+* *Last week’s goals*: We plan to continue to make progress on our front end design, including having clear tabs, and incorporating map capabilities such that our front end displays the current location on a map showing a half-mile radius by next Thursday.
 * *Progress and issues*:
 * *Plans and goals for next week*:
 
@@ -34,12 +34,12 @@ https://courses.cs.washington.edu/courses/cse403/26au/project/project.html#weekl
 
 ## Rian
 
-* *Last week’s goals*:
+* *Last week’s goals*: Set up and document the RDS instance, load the DB tables, work on connecting the API server to RDS and setting up login/auth on the backend.
 * *Progress and issues*:
 * *Plans and goals for next week*:
 
 ## Ray
 
-* *Last week’s goals*:
-* *Progress and issues*:
-* *Plans and goals for next week*:
+* *Last week’s goals*: Begin work on backend code, build, and CICD pipelines. Begin to understand requirements in enough detail to break down into sprint-sized tasks.
+* *Progress and issues*: Achieved these goals. Began experimenting with EXIF and bcrypt.
+* *Plans and goals for next week*: Un-stub backend code. Un-terrible the code and comment quality. Continue filling in backend function, test coverage.
