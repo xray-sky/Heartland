@@ -9,6 +9,8 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 /**
@@ -17,6 +19,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
  */
 
 public class User {
+  private static final Logger logger = LoggerFactory.getLogger(User.class);
   private final Config hconf;
   private Integer uid;
   private String name;
@@ -42,7 +45,8 @@ public class User {
    * Quality is job 4 for the moment. Actual comments to come.
    */
 
-  public static Integer authenticate(final Config confObj, final String name, final String password) {
+  public static Integer authenticate(final Config confObj, final String name,
+      final String password) {
     // query db
     // bcrypt match
     // generate randomized session id
