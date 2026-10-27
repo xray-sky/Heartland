@@ -23,8 +23,8 @@ https://courses.cs.washington.edu/courses/cse403/26au/project/project.html#weekl
 ## Jason
 
 * *Last week’s goals*: We plan to continue to make progress on our front end design, including having clear tabs, and incorporating map capabilities such that our front end displays the current location on a map showing a half-mile radius by next Thursday.
-* *Progress and issues*:
-* *Plans and goals for next week*:
+* *Progress and issues*: Planned using expo-maps to display the user's current location. The actual implementation of this has not yet been complete, but I have confidence that it will be finished by the next progress report.
+* *Plans and goals for next week*: I plan to have working user location tracking compatible with a map view implementation. I also plan to begin work on implementing the visuals for the postcard stack.
 
 ## Luca
 
