@@ -9,6 +9,8 @@ import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Have a javadoc comment. We are only here to appease stylecheck.
@@ -16,6 +18,8 @@ import java.sql.SQLException;
  */
 
 public class Location {
+  private static final Logger logger = LoggerFactory.getLogger(Location.class);
+  private final Config hconf;
   private Integer locationId;
   private Integer hearts;
   private String name;
@@ -40,7 +44,8 @@ public class Location {
    * Quality is job 4 for the moment. Actual comments to come.
    */
 
-  public Location(final Integer locationId) {
+  public Location(final Config confObj, final Integer locationId) {
+    hconf = confObj;
     // query db
   }
 

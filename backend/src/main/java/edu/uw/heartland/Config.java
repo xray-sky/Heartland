@@ -17,14 +17,16 @@ import org.slf4j.LoggerFactory;
  */
 
 public final class Config {
+  private static final Logger logger = LoggerFactory.getLogger(Config.class);
   private static final Integer DEFAULT_PORT = 31062;
-
+  private static final String DEFAULT_DBFILE = "Heartland.db";
   private Integer port = DEFAULT_PORT;
   private String awsApiKey = "";
+  private String awsRdsUri = "";
+  private String awsS3Bucket = "";
   private String dbUser = "melonkuma";
   private String dbPassword = "";
-  private ConnectionManager db;
-  private Logger logger;
+  private String dbUri = "jdbc:sqlite:" + DEFAULT_DBFILE;
 
   /**
    * Use all the default values.
@@ -32,9 +34,9 @@ public final class Config {
    */
 
   public Config() {
-    logger = LoggerFactory.getLogger(edu.uw.Heartland.class);
-    logger.info("Config: No config file - using default parameters.");
-    initLocalServices();
+    logger.info("No config file - using default parameters.");
+    initLocalDb();
+    initLocalPhotoStore();
   }
 
   /**
@@ -43,66 +45,71 @@ public final class Config {
    */
 
   public Config(final String cfile) throws FileNotFoundException {
-    logger = LoggerFactory.getLogger(edu.uw.Heartland.class);
 
-    logger.info("Config: Using " + cfile + " for configuration.");
+    // parse the config file
+    logger.info("Using {} for configuration.", cfile);
     List<Entry<String, String>> configlist = readConfig(cfile);
     for (Entry<String, String> p : configlist) {
       switch (p.getKey()) {
         case "LISTEN_PORT":
           port = Integer.parseInt(p.getValue());
-          logger.debug("Config: overriding listen port: " + port);
+          logger.debug("overriding listen port: {}", port);
           break;
         case "AWS_API_KEY":
           awsApiKey = p.getValue();
-          logger.debug("Config: overriding AWS API key: <hidden>");
+          logger.debug("using AWS API key: <hidden>");
+          break;
+        case "AWS_RDS_URI":
+          awsRdsUri = p.getValue();
+          logger.debug("using AWS RDS URI: {}", awsRdsUri);
+          break;
+        case "AWS_S3_BUCKET":
+          awsS3Bucket = p.getValue();
+          logger.debug("using AWS S3 Bucket: {}", awsS3Bucket);
           break;
         case "DB_USER":
           dbUser = p.getValue();
-          logger.debug("Config: overriding database user: " + dbUser);
+          logger.debug("overriding database user: {}", dbUser);
           break;
         case "DB_PASSWORD":
           dbPassword = p.getValue();
-          logger.debug("Config: overriding database password: <hidden>");
+          logger.debug("overriding database password: <hidden>");
           break;
         default:
-          logger.debug("Config: ignoring unknown config item: " + p.getKey());
+          logger.debug("ignoring unknown config item: {}", p.getKey());
           break;
       }
     }
 
-    if (dbUser.isEmpty() || dbPassword.isEmpty()) {
+    if (awsRdsUri.isEmpty()) {
       initLocalDb();
+    } else {
+      initRemoteDb();
     }
 
-    if (awsApiKey.isEmpty()) {
+    if (awsS3Bucket.isEmpty()) {
       initLocalPhotoStore();
+    } else {
+      initRemotePhotoStore();
     }
-
   }
 
   /**
    * TCP listen port. you know what. eat a banana.
    * things.
    */
+
   public Integer port() {
     return port;
-  }
-
-  /**
-   * TCP listen port. you know what. eat a banana.
-   * things.
-   */
-  public Logger log() {
-    return logger;
   }
 
   /**
    * The database. you know what. eat a typewriter.
    * things.
    */
+
   public ConnectionManager db() {
-    return db;
+    return new ConnectionManager(dbUri);
   }
 
   // allow File exceptions to cause process termination with abnormal
@@ -114,6 +121,7 @@ public final class Config {
     List<Entry<String, String>> config = new ArrayList<>();
 
     // pretty fragile but should cover us to get things moving.
+    // reads KEY=VALUE pairs from cfile; ignores comment lines (starting '#')
     Scanner fileScanner = new Scanner(cfile);
     while (fileScanner.hasNextLine()) {
       String line = fileScanner.nextLine().trim();
@@ -127,18 +135,20 @@ public final class Config {
     return config;
   }
 
-  private void initLocalServices() {
-    initLocalDb();
-    initLocalPhotoStore();
-  }
-
   private void initLocalDb() {
-    logger.debug("Config: using local database.");
-    db = new ConnectionManager(this, "org.sqlite.JDBC", "jdbc:sqlite:Heartland.db");
+    logger.debug("using local database.");
   }
 
   private void initLocalPhotoStore() {
-    logger.debug("Config: using local photo store.");
+    logger.debug("using local photo store.");
+  }
+
+  private void initRemoteDb() {
+    dbUri = "jdbc:postgresql:" + awsRdsUri;
+  }
+
+  private void initRemotePhotoStore() {
+    // TODO:
   }
 
 }

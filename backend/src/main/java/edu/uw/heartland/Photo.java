@@ -21,14 +21,17 @@ import org.apache.commons.imaging.formats.tiff.constants.ExifTagConstants;
 import org.apache.commons.imaging.formats.tiff.constants.GpsTagConstants;
 import org.apache.commons.imaging.formats.tiff.constants.TiffTagConstants;
 import org.apache.commons.imaging.formats.tiff.taginfos.TagInfo;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Experimenting with JPEGs and EXIF.
  */
 
 public final class Photo {
-  private final Config hconf;
+  private static final Logger logger = LoggerFactory.getLogger(Photo.class);
   private static final String INDENT = "    ";
+  private final Config hconf;
 
   private double latitude;
   private double longitude;
@@ -56,21 +59,33 @@ public final class Photo {
       //
       // see the TiffConstants file for a list of TIFF tags.
 
-      hconf.log().info("Photo: image file: {}", jfile.getPath());
+      logger.info("image file: {}", jfile.getPath());
 
       // print out various interesting EXIF tags.
-      hconf.log().debug("Photo: {}", formatTagValue(jpegMetadata, TiffTagConstants.TIFF_TAG_XRESOLUTION));
-      hconf.log().debug("Photo: {}", formatTagValue(jpegMetadata, TiffTagConstants.TIFF_TAG_DATE_TIME));
-      hconf.log().debug("Photo: {}", formatTagValue(jpegMetadata, ExifTagConstants.EXIF_TAG_DATE_TIME_ORIGINAL));
-      hconf.log().debug("Photo: {}", formatTagValue(jpegMetadata, ExifTagConstants.EXIF_TAG_DATE_TIME_DIGITIZED));
-      hconf.log().debug("Photo: {}", formatTagValue(jpegMetadata, ExifTagConstants.EXIF_TAG_ISO));
-      hconf.log().debug("Photo: {}", formatTagValue(jpegMetadata, ExifTagConstants.EXIF_TAG_SHUTTER_SPEED_VALUE));
-      hconf.log().debug("Photo: {}", formatTagValue(jpegMetadata, ExifTagConstants.EXIF_TAG_APERTURE_VALUE));
-      hconf.log().debug("Photo: {}", formatTagValue(jpegMetadata, ExifTagConstants.EXIF_TAG_BRIGHTNESS_VALUE));
-      hconf.log().debug("Photo: {}", formatTagValue(jpegMetadata, GpsTagConstants.GPS_TAG_GPS_LATITUDE_REF));
-      hconf.log().debug("Photo: {}", formatTagValue(jpegMetadata, GpsTagConstants.GPS_TAG_GPS_LATITUDE));
-      hconf.log().debug("Photo: {}", formatTagValue(jpegMetadata, GpsTagConstants.GPS_TAG_GPS_LONGITUDE_REF));
-      hconf.log().debug("Photo: {}", formatTagValue(jpegMetadata, GpsTagConstants.GPS_TAG_GPS_LONGITUDE));
+      logger.debug("{}",
+          formatTagValue(jpegMetadata, TiffTagConstants.TIFF_TAG_XRESOLUTION));
+      logger.debug("{}",
+          formatTagValue(jpegMetadata, TiffTagConstants.TIFF_TAG_DATE_TIME));
+      logger.debug("{}",
+          formatTagValue(jpegMetadata, ExifTagConstants.EXIF_TAG_DATE_TIME_ORIGINAL));
+      logger.debug("{}",
+          formatTagValue(jpegMetadata, ExifTagConstants.EXIF_TAG_DATE_TIME_DIGITIZED));
+      logger.debug("{}",
+          formatTagValue(jpegMetadata, ExifTagConstants.EXIF_TAG_ISO));
+      logger.debug("{}",
+          formatTagValue(jpegMetadata, ExifTagConstants.EXIF_TAG_SHUTTER_SPEED_VALUE));
+      logger.debug("{}",
+          formatTagValue(jpegMetadata, ExifTagConstants.EXIF_TAG_APERTURE_VALUE));
+      logger.debug("{}",
+          formatTagValue(jpegMetadata, ExifTagConstants.EXIF_TAG_BRIGHTNESS_VALUE));
+      logger.debug("{}",
+          formatTagValue(jpegMetadata, GpsTagConstants.GPS_TAG_GPS_LATITUDE_REF));
+      logger.debug("{}",
+          formatTagValue(jpegMetadata, GpsTagConstants.GPS_TAG_GPS_LATITUDE));
+      logger.debug("{}",
+          formatTagValue(jpegMetadata, GpsTagConstants.GPS_TAG_GPS_LONGITUDE_REF));
+      logger.debug("{}",
+          formatTagValue(jpegMetadata, GpsTagConstants.GPS_TAG_GPS_LONGITUDE));
 
       // simple interface to GPS data
       final TiffImageMetadata exifMetadata = jpegMetadata.getExif();
@@ -81,9 +96,9 @@ public final class Photo {
           final double longitude = gpsInfo.getLongitudeAsDegreesEast();
           final double latitude = gpsInfo.getLatitudeAsDegreesNorth();
 
-          hconf.log().info("Photo: GPS Description: {}", gpsDescription);
-          hconf.log().info("Photo: GPS Longitude (Degrees East): {}", longitude);
-          hconf.log().info("Photo: GPS Latitude (Degrees North): {}", latitude);
+          logger.info("GPS Description: {}", gpsDescription);
+          logger.info("GPS Longitude (Degrees East): {}", longitude);
+          logger.info("GPS Latitude (Degrees North): {}", latitude);
 
           this.latitude = latitude;
           this.longitude = longitude;
@@ -124,12 +139,12 @@ public final class Photo {
         // gpsLatitude: 8 degrees, 40 minutes, 42.2 seconds S
         // gpsLongitude: 115 degrees, 26 minutes, 21.8 seconds E
 
-        hconf.log().info("Photo: GPS Latitude: "
+        logger.info("GPS Latitude: "
               + gpsLatitudeDegrees.toDisplayString() + " degrees, "
               + gpsLatitudeMinutes.toDisplayString() + " minutes, "
               + gpsLatitudeSeconds.toDisplayString() + " seconds "
               + gpsLatitudeRef);
-        hconf.log().info("Photo: GPS Longitude: "
+        logger.info("GPS Longitude: "
               + gpsLongitudeDegrees.toDisplayString() + " degrees, "
               + gpsLongitudeMinutes.toDisplayString() + " minutes, "
               + gpsLongitudeSeconds.toDisplayString() + " seconds "
@@ -139,7 +154,7 @@ public final class Photo {
 
       final List<ImageMetadataItem> items = jpegMetadata.getItems();
       for (final ImageMetadataItem item : items) {
-        hconf.log().debug("Photo: item: {}", item);
+        logger.debug("item: {}", item);
       }
     }
   }
@@ -160,21 +175,13 @@ public final class Photo {
     return longitude;
   }
 
-  private static String formatTagValue(final JpegImageMetadata jpegMetadata, final TagInfo tagInfo) {
+  private static String formatTagValue(final JpegImageMetadata jpegMetadata,
+      final TagInfo tagInfo) {
     final TiffField field = jpegMetadata.findExifValueWithExactMatch(tagInfo);
     if (field == null) {
       return tagInfo.name + ": Not Found.";
     } else {
       return tagInfo.name + ": " + field.getValueDescription();
-    }
-  }
-
-  private static void printTagValue(final JpegImageMetadata jpegMetadata, final TagInfo tagInfo) {
-    final TiffField field = jpegMetadata.findExifValueWithExactMatch(tagInfo);
-    if (field == null) {
-      System.out.println(tagInfo.name + ": Not Found.");
-    } else {
-      System.out.println(tagInfo.name + ": " + field.getValueDescription());
     }
   }
 }

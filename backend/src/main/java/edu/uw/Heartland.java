@@ -13,14 +13,16 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import org.apache.commons.imaging.ImagingException;
 import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Implements the Heartland API.
  */
 
-public final class Heartland {
+final class Heartland {
 
   private static final String DEFAULT_CONFIGFILE = "./Heartland.conf";
+  private static final Logger logger = LoggerFactory.getLogger(Heartland.class);
 
   // this class is not instantiable
   private Heartland() {}
@@ -69,14 +71,14 @@ public final class Heartland {
         sessionUser = sessResults.getString("name");
       }
     } catch (SQLException e) {
-      hconf.log().error("main: Error occurred when retrieving session data: {}",
+      logger.error("Error occurred when retrieving session data: {}",
           e.getMessage(), e);
     } finally {
       dbcon.close();
     }
 
     final String u = new String(sessionUser);
-    hconf.log().debug("main: have user {}", u);
+    logger.debug("have user {}", u);
 
     // instantiate a Photo object; see if we can get the EXIF GPS data from it
 
@@ -84,7 +86,7 @@ public final class Heartland {
 
     // start the API
 
-    hconf.log().info("main: Listening on port {}.", hconf.port());
+    logger.info("Listening on port {}.", hconf.port());
     var app = Javalin.create(config -> {
       config.routes.get("/", ctx -> ctx.result("It works.\n"));
       config.routes.get("/gps", ctx -> ctx.result("GPS "
