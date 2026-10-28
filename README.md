@@ -135,6 +135,16 @@ Scan the QR code with your phone's camera to open the app in Expo Go. If your ph
 - `src/components/`: shared UI
 - `src/constants/theme.ts`: colours and spacing from the Figma design
 
+### Running and adding tests
+Tests use Jest (`jest-expo` preset) and React Native Testing Library.
+
+```bash
+cd mobile
+npm test
+```
+
+To add a test, create a `*.test.tsx` file next to the code it tests (e.g. `src/components/FloatingTabBar.test.tsx`). Jest finds it automatically.
+
 ## Roadmap
 If you have ideas for releases in the future, it is a good idea to list them in the README.
 
