@@ -41,3 +41,18 @@ backend-test-job:
   script:
     - cd backend
     - mvn test
+mobile-lint-job:
+  stage: lint
+  image: node:22
+  script:
+    - cd mobile
+    - npm ci
+    - npx tsc --noEmit
+
+mobile-test-job:
+  stage: test
+  image: node:22
+  script:
+    - cd mobile
+    - npm ci
+    - npm test -- --ci
