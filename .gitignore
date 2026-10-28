@@ -1,0 +1,10 @@
+**/*.DS_store
+**/*.bak
+**/*.class
+**/*.jar
+**/*.db
+**/dependency-reduced-pom.xml
+**/Heartland.conf
+apache-maven-*/**
+**/target
+

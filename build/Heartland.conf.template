@@ -1,0 +1,10 @@
+# This file provides operational config data for the Heartland app
+# The format is <key>=<val>, one per line, compatible with a restricted
+# subset of UNIX shell syntax. Comments must be an entire line and start
+# with #. Values are unquoted, so must not contain whitespace.
+#
+
+LISTEN_PORT=31062
+AWS_API_KEY=
+DB_USER=grapeape
+DB_PASSWORD=
