@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View, Image, Button, Pressable } from 'react-native';
 import MapView, { Circle } from 'react-native-maps';
 import * as Location from 'expo-location';
 
@@ -58,41 +58,71 @@ export default function DiscoverScreen() {
         <Text style={styles.title}>Heartland</Text>
       </View>
 
-      {denied ? (
-        <View style={styles.center}>
-          <Text style={styles.message}>
-            Location access is needed to show what's near you.
-          </Text>
+      <View style={styles.body}>
+        <View style={styles.mapContainer}>
+          {denied ? (
+            <View style={styles.center}>
+              <Text style={styles.message}>
+                Location access is needed to show what's near you.
+              </Text>
+            </View>
+          ) : !coords ? (
+            <View style={styles.center}>
+              <ActivityIndicator color={colors.maroonDark} />
+            </View>
+          ) : (
+            <MapView
+              ref={mapRef}
+              style={styles.map}
+              initialRegion={{
+                ...coords,
+                latitudeDelta: 0.03,
+                longitudeDelta: 0.03,
+              }}
+              onMapReady={fitToRadius}
+              showsUserLocation
+              zoomEnabled={false}
+              scrollEnabled={false}
+              pitchEnabled={false}
+              rotateEnabled={false}
+            >
+              <Circle
+                center={coords}
+                radius={RADIUS_METERS}
+                strokeColor={colors.maroonDark}
+                fillColor={`${colors.maroonDark}22`}
+                strokeWidth={2}
+              />
+            </MapView>
+          )}
         </View>
-      ) : !coords ? (
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.maroonDark} />
+
+        <View>
+          <Text style={styles.sectionTitle}>Hunts nearby</Text>
+  
+          {/* Hunts card */}
+          <View style={styles.huntCard}>
+            <View>
+              <Text>Photo Stack</Text>
+            </View>
+            <View style={styles.huntInfo}>
+              <Text style={styles.huntCount}>
+                4 hunts nearby
+              </Text>
+              <Text style={styles.huntMeta}>
+                Closest: Hidden mural, 1.2 mi
+              </Text>
+              <Pressable
+                onPress={() => {}}
+                style={({ pressed }) => [styles.cta, pressed && styles.pressed]}
+                accessibilityRole="button"
+              >
+                <Text style={styles.ctaText}>Open hunts</Text>
+              </Pressable>
+            </View>
+          </View>
         </View>
-      ) : (
-        <MapView
-          ref={mapRef}
-          style={styles.map}
-          initialRegion={{
-            ...coords,
-            latitudeDelta: 0.03,
-            longitudeDelta: 0.03,
-          }}
-          onMapReady={fitToRadius}
-          showsUserLocation
-          zoomEnabled={false}
-          scrollEnabled={false}
-          pitchEnabled={false}
-          rotateEnabled={false}
-        >
-          <Circle
-            center={coords}
-            radius={RADIUS_METERS}
-            strokeColor={colors.maroonDark}
-            fillColor={`${colors.maroonDark}22`}
-            strokeWidth={2}
-          />
-        </MapView>
-      )}
+      </View>
     </View>
   );
 }
@@ -100,7 +130,17 @@ export default function DiscoverScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    margin: 20
+  },
+  body: {
+    flex: 1,
+    gap: 20
+  },
+  nearbyContainer: {
+    flex: 1,
+    flexDirection: 'row',
     backgroundColor: colors.cream,
+    gap: 5
   },
   header: {
     paddingTop: 60,
@@ -113,7 +153,7 @@ const styles = StyleSheet.create({
     color: colors.maroonDark,
   },
   map: {
-    flex: 1,
+    flex: 1
   },
   center: {
     flex: 1,
@@ -126,4 +166,37 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: colors.maroonDark,
   },
+  pressed: { opacity: 0.85 },
+  mapContainer: {
+    height: 360,
+    borderRadius: 24,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  sectionTitle: {
+    fontFamily: 'Fraunces_600SemiBold',
+    fontSize: 18,
+    color: colors.maroonDark,
+    marginTop: 32,
+    marginBottom: 12,
+  },
+  huntCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.creamDeep,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 16,
+    gap: 16,
+  },
+  huntInfo: { flex: 1 },
+  huntCount: { fontFamily: 'Fraunces_600SemiBold', fontSize: 18, color: colors.maroonDark },
+  huntMeta: { fontSize: 12, color: colors.muted, marginTop: 4, marginBottom: 12 },
+  cta: {
+    backgroundColor: colors.maroon, height: 44, borderRadius: 12,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  ctaText: { color: '#fff', fontSize: 15, fontWeight: '600' },
 });
