@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View, Image, Button, Pressable } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View, Image, Pressable, ScrollView } from 'react-native';
 import MapView, { Circle } from 'react-native-maps';
 import * as Location from 'expo-location';
 
@@ -53,7 +53,7 @@ export default function DiscoverScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.container}>
       <View style={styles.header}>
         <Text style={styles.title}>Heartland</Text>
       </View>
@@ -123,18 +123,17 @@ export default function DiscoverScreen() {
           </View>
         </View>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    margin: 20
+    margin: 20,
   },
   body: {
-    flex: 1,
-    gap: 10
+    flex: 1
   },
   nearbyContainer: {
     flex: 1,
@@ -143,7 +142,7 @@ const styles = StyleSheet.create({
     gap: 5
   },
   header: {
-    paddingTop: 60,
+    paddingTop: 36,
     paddingBottom: 16
   },
   title: {
@@ -169,7 +168,7 @@ const styles = StyleSheet.create({
     opacity: 0.85 
   },
   mapContainer: {
-    height: 360,
+    height: 400,
     borderRadius: 24,
     overflow: 'hidden',
     borderWidth: 1,
