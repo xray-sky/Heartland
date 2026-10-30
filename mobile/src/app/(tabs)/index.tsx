@@ -89,9 +89,10 @@ export default function DiscoverScreen() {
               <Circle
                 center={coords}
                 radius={RADIUS_METERS}
-                strokeColor={colors.maroonDark}
-                fillColor={`${colors.maroonDark}22`}
+                strokeColor={colors.maroon}
+                fillColor={`${colors.maroon}22`}
                 strokeWidth={2}
+                lineDashPattern={[6, 6]}
               />
             </MapView>
           )}
