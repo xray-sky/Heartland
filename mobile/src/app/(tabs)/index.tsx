@@ -165,7 +165,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: colors.maroonDark,
   },
-  pressed: { opacity: 0.85 },
+  pressed: { 
+    opacity: 0.85 
+  },
   mapContainer: {
     height: 360,
     borderRadius: 24,
@@ -190,12 +192,32 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 16,
   },
-  huntInfo: { flex: 1 },
-  huntCount: { fontFamily: 'YoungSerif_400Regular', fontSize: 18, color: colors.maroonDark },
-  huntMeta: { fontFamily: 'Inter_400Regular', fontSize: 12, color: colors.muted, marginTop: 4, marginBottom: 12 },
-  cta: {
-    backgroundColor: colors.maroon, height: 44, borderRadius: 12,
-    alignItems: 'center', justifyContent: 'center',
+  huntInfo: { 
+    flex: 1 
   },
-  ctaText: { fontFamily: 'Inter_600SemiBold', color: '#fff', fontSize: 15, fontWeight: '600' },
+  huntCount: { 
+    fontFamily: 'YoungSerif_400Regular', 
+    fontSize: 18, 
+    color: colors.maroonDark 
+  },
+  huntMeta: { 
+    fontFamily: 'Inter_400Regular', 
+    fontSize: 12, 
+    color: colors.muted, 
+    marginTop: 4, 
+    marginBottom: 12 
+  },
+  cta: {
+    backgroundColor: colors.maroon, 
+    height: 44, 
+    borderRadius: 12,
+    alignItems: 'center', 
+    justifyContent: 'center',
+  },
+  ctaText: { 
+    fontFamily: 'Inter_600SemiBold', 
+    color: '#fff', 
+    fontSize: 15, 
+    fontWeight: '600' 
+  },
 });
