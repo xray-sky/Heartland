@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View, Image, Button, Pressable } from 'react-native';
 import MapView, { Circle } from 'react-native-maps';
 import * as Location from 'expo-location';
+import { useFonts, YoungSerif_400Regular } from '@expo-google-fonts/young-serif';
 
 import { colors } from '@/constants/theme';
 
@@ -14,6 +15,8 @@ export default function DiscoverScreen() {
   const mapRef = useRef<MapView>(null);
   const [coords, setCoords] = useState<Coords | null>(null);
   const [denied, setDenied] = useState(false);
+  // const [loaded] = useFonts({ YoungSerif_400Regular });
+  // if (!loaded) return null;
 
   useEffect(() => {
     (async () => {
@@ -175,7 +178,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
   },
   sectionTitle: {
-    fontFamily: 'Fraunces_600SemiBold',
+    fontFamily: 'YoungSerif_400Regular',
     fontSize: 18,
     color: colors.maroonDark,
     marginTop: 32,
@@ -192,7 +195,7 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   huntInfo: { flex: 1 },
-  huntCount: { fontFamily: 'Fraunces_600SemiBold', fontSize: 18, color: colors.maroonDark },
+  huntCount: { fontFamily: 'YoungSerif_400Regular', fontSize: 18, color: colors.maroonDark },
   huntMeta: { fontSize: 12, color: colors.muted, marginTop: 4, marginBottom: 12 },
   cta: {
     backgroundColor: colors.maroon, height: 44, borderRadius: 12,
