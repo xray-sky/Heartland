@@ -147,12 +147,11 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingTop: 60,
-    paddingBottom: 16,
-    alignItems: 'center',
+    paddingBottom: 16
   },
   title: {
+    fontFamily: 'YoungSerif_400Regular',
     fontSize: 24,
-    fontWeight: '600',
     color: colors.maroonDark,
   },
   map: {
