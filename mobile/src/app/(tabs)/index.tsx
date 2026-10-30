@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View, Image, Button, Pressable } from 'react-native';
 import MapView, { Circle } from 'react-native-maps';
 import * as Location from 'expo-location';
-import { useFonts, YoungSerif_400Regular } from '@expo-google-fonts/young-serif';
 
 import { colors } from '@/constants/theme';
 
@@ -15,7 +14,6 @@ export default function DiscoverScreen() {
   const mapRef = useRef<MapView>(null);
   const [coords, setCoords] = useState<Coords | null>(null);
   const [denied, setDenied] = useState(false);
-  const [loaded] = useFonts({ YoungSerif_400Regular });
 
   useEffect(() => {
     (async () => {
@@ -31,8 +29,6 @@ export default function DiscoverScreen() {
       });
     })();
   }, []);
-
-  if (!loaded) return null;
 
   // Zoom the map so the 0.5 mile circle fits the view exactly
   const fitToRadius = () => {
@@ -196,10 +192,10 @@ const styles = StyleSheet.create({
   },
   huntInfo: { flex: 1 },
   huntCount: { fontFamily: 'YoungSerif_400Regular', fontSize: 18, color: colors.maroonDark },
-  huntMeta: { fontSize: 12, color: colors.muted, marginTop: 4, marginBottom: 12 },
+  huntMeta: { fontFamily: 'Inter_400Regular', fontSize: 12, color: colors.muted, marginTop: 4, marginBottom: 12 },
   cta: {
     backgroundColor: colors.maroon, height: 44, borderRadius: 12,
     alignItems: 'center', justifyContent: 'center',
   },
-  ctaText: { color: '#fff', fontSize: 15, fontWeight: '600' },
+  ctaText: { fontFamily: 'Inter_600SemiBold', color: '#fff', fontSize: 15, fontWeight: '600' },
 });
