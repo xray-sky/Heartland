@@ -15,8 +15,7 @@ export default function DiscoverScreen() {
   const mapRef = useRef<MapView>(null);
   const [coords, setCoords] = useState<Coords | null>(null);
   const [denied, setDenied] = useState(false);
-  // const [loaded] = useFonts({ YoungSerif_400Regular });
-  // if (!loaded) return null;
+  const [loaded] = useFonts({ YoungSerif_400Regular });
 
   useEffect(() => {
     (async () => {
@@ -32,6 +31,8 @@ export default function DiscoverScreen() {
       });
     })();
   }, []);
+
+  if (!loaded) return null;
 
   // Zoom the map so the 0.5 mile circle fits the view exactly
   const fitToRadius = () => {
@@ -137,7 +138,7 @@ const styles = StyleSheet.create({
   },
   body: {
     flex: 1,
-    gap: 20
+    gap: 10
   },
   nearbyContainer: {
     flex: 1,
@@ -151,7 +152,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: 'YoungSerif_400Regular',
-    fontSize: 24,
+    fontSize: 28,
     color: colors.maroonDark,
   },
   map: {
