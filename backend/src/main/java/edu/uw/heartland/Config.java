@@ -1,3 +1,10 @@
+/*
+ * TODO/REVIEW
+ *
+ *  TODO: sqlite needs foreign key constraints enabled _at every connection_??
+ *          https://stackoverflow.com/questions/9774923/how-do-you-enforce-foreign-key-constraints-in-sqlite-through-java
+ */
+
 package edu.uw.heartland;
 
 import edu.uw.heartland.db.ConnectionManager;
@@ -110,6 +117,10 @@ public final class Config {
 
   public ConnectionManager db() {
     return new ConnectionManager(dbUri);
+  }
+
+  public void setDbUri(final String uri) {
+    dbUri = uri;
   }
 
   // allow File exceptions to cause process termination with abnormal

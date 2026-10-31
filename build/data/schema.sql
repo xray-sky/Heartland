@@ -2,7 +2,8 @@ CREATE TABLE Users (
   id INTEGER PRIMARY KEY,
   name VARCHAR(32) UNIQUE NOT NULL,
   hash_algo VARCHAR(8) NOT NULL,
-  salt VARCHAR(16) NOT NULL,
+-- our password libraries include salt in the hash
+-->  salt VARCHAR(16) NOT NULL,
   pw_hash VARCHAR(64) NOT NULL,
   loc_id INTEGER,
   start_time TIMESTAMP,
@@ -38,6 +39,7 @@ CREATE TABLE Locations (
   hearts INTEGER NOT NULL
 );
 
+CREATE INDEX idx_username ON Users (name);
 CREATE INDEX idx_gps ON Locations (gps_lat, gps_long);
 
 -- for SQLite only:

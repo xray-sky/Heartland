@@ -1,4 +1,14 @@
 // Heartland location class
+//
+// Notes
+//
+// GPS precision:
+//   3 decimals - 111 meters
+//   4 decimals - 11.1 meters
+//   5 decimals - 1.11 meters (standard accuracy for smartphone GPS)
+//   6 decimals - 11 cm
+//   7 decimals - 1.1 cm (requires specialized surveyor's RTK GPS / geodetic equipment)
+//  14 decimals - implies accuracy to single human cell
 
 package edu.uw.heartland;
 
