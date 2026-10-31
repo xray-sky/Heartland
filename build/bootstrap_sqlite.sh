@@ -34,8 +34,8 @@ type sqlite3 2>&1 || die 255 "no sqlite3 in ${PATH}"
 sqlite3 "${DBFILE}" <<EOD
 PRAGMA foreign_keys=ON;
 .read "${SCHEMAFILE}"
-INSERT INTO Users (name, hash_algo, salt, pw_hash)
-     VALUES ('brianrietta', '3a', '12345678', '!LK!');
+INSERT INTO Users (name, hash_algo, pw_hash)
+     VALUES ('brianrietta', '!LK!', '--------');
 INSERT INTO Sessions (id, user_id, expires)
      VALUES ('**bootstrap**', 1, datetime('now', '+1 hour'));
 EOD
