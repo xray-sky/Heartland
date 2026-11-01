@@ -2,34 +2,33 @@ package edu.uw;
 
 import edu.uw.heartland.AuthException;
 import edu.uw.heartland.Config;
-import edu.uw.heartland.Photo;
-import edu.uw.heartland.Session;
-import edu.uw.heartland.User;
+import edu.uw.heartland.api.ApiException;
+import edu.uw.heartland.api.JsonUtil;
+import edu.uw.heartland.api.LocationApi;
+import edu.uw.heartland.api.UserApi;
 import edu.uw.heartland.db.DuplicateRecordException;
 import edu.uw.heartland.db.NoRecordException;
 import io.javalin.Javalin;
+import io.javalin.config.SizeUnit;
 import io.javalin.http.HttpStatus;
+import io.javalin.http.UploadedFile;
+import io.javalin.http.staticfiles.Location;
+import io.javalin.util.FileUtil;
 import java.io.FileNotFoundException;
 import java.io.IOException;
-import java.sql.Connection;
-import java.sql.Date;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.HashMap;
-import java.util.Map;
 import org.apache.commons.imaging.ImagingException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
 
 /**
  * Implements the Heartland API.
  */
 
-final class Heartland {
+public final class Heartland {
 
+  private static final Config cf = new Config();
   private static final String DEFAULT_CONFIGFILE = "./Heartland.conf";
   private static final Logger logger = LoggerFactory.getLogger(Heartland.class);
 
@@ -37,14 +36,19 @@ final class Heartland {
   private Heartland() {}
 
   /**
+   * Global configuration record.
+   */
+
+  public static Config config() {
+    return cf;
+  }
+
+  /**
    * Heartland application entry point.
    */
 
   public static void main(final String[] args)
       throws FileNotFoundException, IOException, SQLException, ImagingException {
-
-    Config confObj;
-    final Config hconf;
 
     // We can accept a config filename as a command line argument.
     // If none given, the default is "Heartland.conf" in the current
@@ -55,105 +59,68 @@ final class Heartland {
 
     if (args.length < 2) {
       try {
-        confObj = new Config(DEFAULT_CONFIGFILE);
+        cf.read(DEFAULT_CONFIGFILE);
       } catch (FileNotFoundException e) {
-        confObj = new Config();
+        // do nothing, we already have the default config
       }
     } else {
-      confObj = new Config(args[1]);
+      // we want to throw the FileNotFoundException in this case,
+      // because the user deliberately chose to use some non-default config.
+      // best not silently fail.
+      cf.read(args[1]);
     }
-    hconf = confObj;
-
-    // instantiate a Photo object; see if we can get the EXIF GPS data from it
-
-    Photo jpeg = new Photo(hconf, "../build/data/sample_images/a.jpeg");
 
     // start the API
 
-    logger.info("Listening on port {}.", hconf.port());
+    logger.info("Listening on port {}.", cf.port());
     var app = Javalin.create(config -> {
 
-      // garbage - temp - exercise - test
+      // the max size of request body that can be accessed without using an InputStream
+      config.http.maxRequestSize = cf.photoMaxSz() * 1024 * 1024;
+      // where to write files that exceed the in memory limit
+      config.jetty.multipartConfig.cacheDirectory(cf.photoTempDir());
+      // the maximum individual file size allowed
+      config.jetty.multipartConfig.maxFileSize(cf.photoMaxSz(), SizeUnit.MB);
+      // the maximum file size to handle in memory
+      config.jetty.multipartConfig.maxInMemoryFileSize(cf.photoMaxSz(), SizeUnit.MB);
+      // the maximum size of the entire multipart request
+      config.jetty.multipartConfig.maxTotalRequestSize(cf.photoMaxSz() + 1, SizeUnit.MB);
 
-      config.routes.get("/", ctx -> ctx.result("It works.\n"));
-      config.routes.get("/gps", ctx -> ctx.result("GPS "
-          + jpeg.latitude() + " lat., "
-          + jpeg.longitude() + " long.\n"));
+      // Common exception handling
+
+      // Heartland backend exceptions
+      config.routes.exception(AuthException.class, ApiException::auth);
+      config.routes.exception(NoRecordException.class, ApiException::notFound);
+      config.routes.exception(DuplicateRecordException.class, ApiException::dupRecord);
+
+      // core module exceptions. for now they are all handled the same.
+      config.routes.exception(ImagingException.class, ApiException::core);
+      config.routes.exception(JacksonException.class, ApiException::core);
+      config.routes.exception(SQLException.class, ApiException::core);
+      // catch anything else
+      config.routes.exception(Exception.class, ApiException::core);
 
       // Heartland API
 
-      config.routes.post("/join", ctx -> {
+      config.routes.post("/join", UserApi::join);
+      config.routes.post("/login", UserApi::login);
+      config.routes.post("/nearby", LocationApi::nearby);
+      config.routes.post("/submit", LocationApi::submit);
 
-        Map<String, String> request = new HashMap<>();
-        Map<String, Object> reply = new HashMap<>();
-        ctx.res().setHeader("Content-Type", "application/json");
+      // if we are not using S3, enable file serving on /photos
+      if (cf.localObjStore()) {
+        config.staticFiles.add(staticFiles -> {
+          staticFiles.hostedPath = "/photos";       // endpoint
+          staticFiles.directory = "photos";         // content directory
+          staticFiles.location = Location.EXTERNAL; // in the filesystem
+        });
+      }
 
-        try {
-          request = parseJson(ctx.body());
-          // logger.debug("/join <=");
-          // logger.debug("body: {}", ctx.body());
-          // logger.debug("request: {}", request);
-          String u = request.get("username");
-          String p = request.get("password");
+      // garbage - temp - exercise - test
 
-          if (User.create(hconf, u, p)) {
-            Session s = new Session(hconf, User.authenticate(hconf, u, p));
-            reply.put("session_id", s.id());
-            reply.put("expires", s.expires());
-            ctx.result(makeJson(reply)).status(HttpStatus.OK);
-          } else {
-            reply.put("message", "Unknown failure creating user.");
-            ctx.result(makeJson(reply)).status(HttpStatus.INTERNAL_SERVER_ERROR);
-          }
-        } catch (DuplicateRecordException e) {
-          reply.put("message", e.getMessage());
-          ctx.result(makeJson(reply)).status(HttpStatus.CONFLICT);
-        } catch (JacksonException e) {
-          reply.put("message", e.getMessage());
-          ctx.result(makeJson(reply)).status(HttpStatus.INTERNAL_SERVER_ERROR);
-        } catch (SQLException e) {
-          reply.put("message", e.getMessage());
-          ctx.result(makeJson(reply)).status(HttpStatus.INTERNAL_SERVER_ERROR);
-        }
-      });
+      config.routes.get("/status", ctx -> ctx.result("It works.\n"));
+      // config.routes.post("/ptest", LocationApi::ptest);
 
-      config.routes.post("/login", ctx -> {
-
-        Map<String, String> request = new HashMap<>();
-        Map<String, Object> reply = new HashMap<>();
-        ctx.res().setHeader("Content-Type", "application/json");
-
-        try {
-          request = parseJson(ctx.body());
-          String u = request.get("username");
-          String p = request.get("password");
-
-          Session s = new Session(hconf, User.authenticate(hconf, u, p));
-          reply.put("session_id", s.id());
-          reply.put("expires", s.expires());
-          ctx.result(makeJson(reply)).status(HttpStatus.OK);
-        } catch (AuthException e) {
-          reply.put("message", e.getMessage());
-          ctx.result(makeJson(reply)).status(HttpStatus.UNAUTHORIZED);
-        } catch (JacksonException e) {
-          reply.put("message", e.getMessage());
-          ctx.result(makeJson(reply)).status(HttpStatus.INTERNAL_SERVER_ERROR);
-        } catch (SQLException e) {
-          reply.put("message", e.getMessage());
-          ctx.result(makeJson(reply)).status(HttpStatus.INTERNAL_SERVER_ERROR);
-        }
-      });
-    }).start(hconf.port());
+    }).start(cf.port());
   }
-
-  private static String makeJson(final Object obj) throws JacksonException {
-    ObjectMapper mapper = new ObjectMapper();
-    return mapper.writeValueAsString(obj);
-  }
-
-  private static Map<String, String> parseJson(final String s) throws JacksonException {
-    ObjectMapper mapper = new ObjectMapper();
-    return mapper.readValue(s, HashMap.class);
-  }
-
 }

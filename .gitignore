@@ -3,8 +3,11 @@
 **/*.class
 **/*.jar
 **/*.db
-**/dependency-reduced-pom.xml
 **/Heartland.conf
-apache-maven-*/**
+**/Heartland_qa_junit.*
+**/dependency-reduced-pom.xml
 **/target
+apache-maven-*/**
+backend/photos/**
+backend/.phototmp/**
 

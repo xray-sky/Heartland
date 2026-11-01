@@ -2,8 +2,8 @@
 
 package edu.uw.heartland;
 
+import edu.uw.Heartland;
 import edu.uw.heartland.AuthException;
-import edu.uw.heartland.Config;
 import edu.uw.heartland.Location;
 import edu.uw.heartland.Session;
 import edu.uw.heartland.db.DuplicateRecordException;
@@ -21,14 +21,17 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder;
 
 /**
- * Have a javadoc comment. We are only here to appease stylecheck.
- * Quality is job 4 for the moment. Actual comments to come.
+ * Represents one User in the Heartland database. Also contains some user state,
+ * like the current (or most recent) location the user is searching for, whether
+ * the search is currently active, and when it started.
+ *
+ * <p>A user may also be subject to moderation, in which case any locations submitted
+ * will be inserted, but automatically set moderated.
  */
 
 public class User {
   private static final Logger logger = LoggerFactory.getLogger(User.class);
-  private final Config hconf;
-  private Integer uid;
+  private Integer id;
   private String name;
   private String hashAlgo;
   private String passwordHash;
@@ -40,21 +43,20 @@ public class User {
   /**
    * Create a new Heartland user.
    *
-   * @param confObj Heartland configuration object.
    * @param name User's account name.
    * @param password User's tendered password.
    * @return true if creation was successful; otherwise false.
-   * @throws SQLException on database fault.
    * @throws DuplicateRecordException in the event there is already a user with the same name.
+   * @throws SQLException on database fault.
    */
 
-  public static Boolean create(final Config confObj, final String name,
-      final String password) throws DuplicateRecordException, SQLException {
+  public static Boolean create(final String name, final String password)
+      throws DuplicateRecordException, SQLException {
 
     // check availability first; that way we can identify duplicate user
     // separate from some other failure to insert
     try {
-      User u = new User(confObj, name);
+      User u = new User(name);
       // if this worked, the user name is already taken.
       throw new DuplicateRecordException("Can't create already-existing user '" + name + "'");
     } catch (NoRecordException e) {
@@ -68,7 +70,7 @@ public class User {
     // create the user
 
     PasswordEncoder encoder = bcrypt();
-    Connection dbcon = confObj.db().connect();
+    Connection dbcon = Heartland.config().db().connect();
     String userInsert = "INSERT INTO Users (name, hash_algo, pw_hash, is_searching, mod_flag) "
         + "VALUES (?, 'BCrypt', ?, FALSE, FALSE)";
 
@@ -93,22 +95,21 @@ public class User {
   /**
    * Authenticate a user.
    *
-   * @param confObj Heartland configuration object.
    * @param name User's account name.
    * @param password User's tendered password.
    * @return Heartland session token.
-   * @throws SQLException on database fault.
    * @throws AuthException on any kind of authentication failure.
    *     No such user, wrong password, locked account, failure to insert session, etc.
+   * @throws SQLException on database fault.
    */
 
-  public static String authenticate(final Config confObj, final String name,
+  public static String authenticate(final String name,
       final String password) throws AuthException {
 
     User u;
     try {
       // Get the user record (if it exists) from the database.
-      u = new User(confObj, name);
+      u = new User(name);
 
       // set up the encoder based on user's hashAlgo
       PasswordEncoder encoder;
@@ -132,7 +133,7 @@ public class User {
       }
 
       // insert session
-      return Session.create(confObj, u.uid(), name);
+      return Session.create(u.id(), name);
 
     } catch (NoRecordException e) {
       logger.warn("Can't authenticate non-existent user '{}': {}",
@@ -148,31 +149,29 @@ public class User {
   /**
    * Construct a new User object from user data in the database.
    *
-   * @param confObj Heartland configuration object.
-   * @param uid numeric id of the user (primary key).
-   * @throws SQLException on database fault.
+   * @param id numeric id of the user (primary key).
    * @throws NoRecordException if there is no user with this id.
+   * @throws SQLException on database fault.
    */
 
-  public User(final Config confObj, final Integer uid)
+  public User(final Integer id)
       throws NoRecordException, SQLException {
-    hconf = confObj;
-    Connection dbcon = confObj.db().connect();
+    Connection dbcon = Heartland.config().db().connect();
     String userQuery = "SELECT * FROM Users WHERE id = ?";
 
     try {
       PreparedStatement ps = dbcon.prepareStatement(userQuery);
-      ps.setInt(1, uid);
+      ps.setInt(1, id);
       ResultSet userResult = ps.executeQuery();
 
       // nothing - no such user
       if (!userResult.isBeforeFirst()) {
-        logger.debug("Tried to retrieve non-existent userid {}", uid);
-        throw new NoRecordException("No such user id '" + uid + "'");
+        logger.debug("Tried to retrieve non-existent userid {}", id);
+        throw new NoRecordException("No such user id '" + id + "'");
       }
 
       userResult.next();
-      this.uid = uid;
+      this.id = id;
       this.name = userResult.getString("name");
       this.hashAlgo = userResult.getString("hash_algo");
       this.passwordHash = userResult.getString("pw_hash");
@@ -183,7 +182,7 @@ public class User {
 
     } catch (SQLException e) {
       logger.error("Error occurred when retrieving user record for uid '{}': {}",
-          uid, e.getMessage(), e);
+          id, e.getMessage(), e);
     } finally {
       dbcon.close();
     }
@@ -192,16 +191,14 @@ public class User {
   /**
    * Construct a new User object from user data in the database.
    *
-   * @param confObj Heartland configuration object.
    * @param name username of the user (constrained unique).
-   * @throws SQLException on database fault.
    * @throws NoRecordException if there is no user with this name.
+   * @throws SQLException on database fault.
    */
 
-  public User(final Config confObj, final String name)
+  public User(final String name)
       throws NoRecordException, SQLException {
-    hconf = confObj;
-    Connection dbcon = confObj.db().connect();
+    Connection dbcon = Heartland.config().db().connect();
     String userQuery = "SELECT * FROM Users WHERE name = ?";
 
     try {
@@ -216,7 +213,7 @@ public class User {
       }
 
       userResult.next();
-      this.uid = userResult.getInt("id");
+      this.id = userResult.getInt("id");
       this.name = name;
       this.hashAlgo = userResult.getString("hash_algo");
       this.passwordHash = userResult.getString("pw_hash");
@@ -237,8 +234,8 @@ public class User {
    * Numeric ID of the user (primary key).
    */
 
-  public Integer uid() {
-    return uid;
+  public Integer id() {
+    return id;
   }
 
   /**
@@ -272,7 +269,7 @@ public class User {
    *     new locations); otherwise false.
    */
 
-  public Boolean isModerated() {
+  public Boolean moderated() {
     return moderated;
   }
 
@@ -282,7 +279,7 @@ public class User {
    * @return true if the user is currently attempting a location search; otherwise false.
    */
 
-  public Boolean isSearching() {
+  public Boolean searching() {
     return searching;
   }
 

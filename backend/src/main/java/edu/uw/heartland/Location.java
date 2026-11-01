@@ -1,9 +1,8 @@
-// Heartland location class
-//
 // Notes
 //
 // GPS precision:
-//   3 decimals - 111 meters
+//   unit (1.0) ~ 111.2262216907 km (based on mean circumference)
+//   3 decimals - 111.226 meters
 //   4 decimals - 11.1 meters
 //   5 decimals - 1.11 meters (standard accuracy for smartphone GPS)
 //   6 decimals - 11 cm
@@ -12,51 +11,137 @@
 
 package edu.uw.heartland;
 
-import edu.uw.heartland.Config;
+import edu.uw.Heartland;
 import edu.uw.heartland.User;
+import edu.uw.heartland.db.NoRecordException;
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Have a javadoc comment. We are only here to appease stylecheck.
- * Quality is job 4 for the moment. Actual comments to come.
+ * Represents one Location in the Heartland database. A location consists of its
+ * GPS coordinates, a representative photo, some arbitrary name (needn't be unique
+ * or even non-empty), the user id of the submitter, and a user ranking (hearts).
+ *
+ * <p>Locations may also be moderated, in which case they will not appear in the browsable
+ * location search results returned by the /nearby endpoint.
  */
 
 public class Location {
+  private static final double EARTH_MEAN_RADIUS_METERS = 6371008.8;
+  private static final double EARTH_MEAN_CIRCUMFERENCE_METERS = 40041439.80865;
+  private static final double EARTH_MEAN_GPS_ARC_LENGTH_METERS = 111226.2216907; // 1 degree
   private static final Logger logger = LoggerFactory.getLogger(Location.class);
-  private final Config hconf;
-  private Integer locationId;
+  private Integer id;
   private Integer hearts;
   private String name;
   private String photoUri;
   private double latitude;
   private double longitude;
-  private User submitter;
+  private String submitter;
   private Boolean moderated;
 
   /**
-   * Have a javadoc comment. We are only here to appease stylecheck.
-   * Quality is job 4 for the moment. Actual comments to come.
+   * Insert a new Location into the database.
+   *
+   * @param name Some arbitrary label for the location. Need not be unique. May be empty.
+   * @param latitude GPS latitude for this location.
+   * @param longitude GPS longitude for this location.
+   * @param uid numeric user id of the submitter.
+   * @param uri URI from which the published photo may be downloaded.
+   *     Might be absolute or relative.
+   * @param moderated true if this location is under moderation
+   *     (should be excluded from search results); false if no restrictions.
+   * @throws SQLException on database fault.
    */
 
-  public static Boolean create(final Config confObj, final Photo img, final User submitter) {
-    // insert location
+  public static Boolean create(final String name, final double latitude, final double longitude,
+      final Integer uid, final String uri, final Boolean moderated) throws SQLException {
+
+    Connection dbcon = Heartland.config().db().connect();
+    String locInsert = "INSERT INTO Locations "
+        + "(name, gps_lat, gps_long, photo_url, submitter, mod_flag, hearts) "
+        + "VALUES (?, ?, ?, ?, ?, ?, 0)";
+
+    try {
+      PreparedStatement ps = dbcon.prepareStatement(locInsert);
+      ps.setString(1, name);
+      ps.setDouble(2, latitude);
+      ps.setDouble(3, longitude);
+      ps.setString(4, uri);
+      ps.setInt(5, uid);
+      ps.setBoolean(6, moderated);
+      if (ps.executeUpdate() < 1) {
+        logger.error("Failed to insert location '{}' {}/{} for some reason?",
+            name, latitude, longitude);
+        return false;
+      }
+    } catch (SQLException e) {
+      logger.error("Error occurred when inserting location '{}' {}/{}: {}",
+          name, latitude, longitude, e.getMessage(), e);
+      return false;
+    } finally {
+      dbcon.close();
+    }
+
     return true;
   }
 
   /**
+   * Construct a new Location object from location data in the database.
+   *
+   * @param id numeric id of the location (primary key).
+   * @throws NoRecordException if there is no location with this id.
+   * @throws SQLException on database fault.
+   */
+
+  public Location(final Integer id) throws NoRecordException, SQLException {
+    Connection dbcon = Heartland.config().db().connect();
+    String locQuery = "SELECT U.name AS submitter, L.id AS id, L.name AS name, "
+        + "gps_lat, gps_long, photo_url, hearts, L.mod_flag AS mod_flag "
+        + "FROM Locations AS L INNER JOIN Users AS U ON L.submitter = U.id "
+        + "WHERE L.id = ?";
+
+    try {
+      PreparedStatement ps = dbcon.prepareStatement(locQuery);
+      ps.setInt(1, id);
+      ResultSet locResult = ps.executeQuery();
+
+      // nothing - no such location
+      if (!locResult.isBeforeFirst()) {
+        logger.debug("Tried to retrieve non-existent location {}", id);
+        throw new NoRecordException("No such location " + id);
+      }
+
+      locResult.next();
+      this.id = id;
+      this.name = locResult.getString("name");
+      this.latitude = locResult.getDouble("gps_lat");
+      this.longitude = locResult.getDouble("gps_long");
+      this.photoUri = locResult.getString("photo_url");
+      this.submitter = locResult.getString("submitter");
+      this.moderated = locResult.getBoolean("mod_flag");
+      this.hearts = locResult.getInt("hearts");
+    } finally {
+      dbcon.close();
+    }
+  }
+
+  // these getters are getFoo() to appease the Jackson JSON serializer
+
+  /**
    * Have a javadoc comment. We are only here to appease stylecheck.
    * Quality is job 4 for the moment. Actual comments to come.
    */
 
-  public Location(final Config confObj, final Integer locationId) {
-    hconf = confObj;
-    // query db
+  public Integer getId() {
+    return id;
   }
 
   /**
@@ -64,8 +149,8 @@ public class Location {
    * Quality is job 4 for the moment. Actual comments to come.
    */
 
-  public Boolean isModerated() {
-    return moderated;
+  public String getName() {
+    return name;
   }
 
   /**
@@ -73,10 +158,8 @@ public class Location {
    * Quality is job 4 for the moment. Actual comments to come.
    */
 
-  public Boolean like() {
-    hearts += 1;
-    // update db
-    return true;
+  public String getPhotoUri() {
+    return photoUri;
   }
 
   /**
@@ -84,18 +167,7 @@ public class Location {
    * Quality is job 4 for the moment. Actual comments to come.
    */
 
-  public Boolean unLike() {
-    hearts -= 1;
-    // update db
-    return true;
-  }
-
-  /**
-   * Have a javadoc comment. We are only here to appease stylecheck.
-   * Quality is job 4 for the moment. Actual comments to come.
-   */
-
-  public Integer hearts() {
+  public Integer getHearts() {
     return hearts;
   }
 
@@ -104,29 +176,116 @@ public class Location {
    * Quality is job 4 for the moment. Actual comments to come.
    */
 
-  public String submitter() {
-    return submitter.name();
+  public String getSubmitter() {
+    return submitter;
   }
 
   /**
-   * Have a javadoc comment. We are only here to appease stylecheck.
-   * Quality is job 4 for the moment. Actual comments to come.
+   * From a given position, search within the given radius for all (non-moderated)
+   * locations known to the system.
+   *
+   * <p>TODO: BARELY ADEQUATE FOR BETA RELEASE ONLY (see notes below)
+   *
+   * @param latitude latitude of search center
+   * @param longitude longitude of search center
+   * @param r radius within which to search
+   * @return a List of Location objects within the search boundary.
+   * @throws NoRecordException if somehow there is a non-existent Location returned.
+   *     This should never, happen. Ever.
+   * @throws SQLException on database fault.
    */
 
-  public Boolean moderate() {
-    moderated = true;
-    // update db
-    return moderated;
+  public static List<Location> nearby(double latitude, double longitude, double r)
+      throws NoRecordException, SQLException {
+    Connection dbcon = Heartland.config().db().connect();
+    String locQuery = "SELECT id, gps_lat, gps_long FROM Locations WHERE NOT mod_flag "
+        + "AND gps_lat < ? AND gps_lat > ? AND gps_long < ? AND gps_long > ?";
+
+    List<Location> nearby = new ArrayList<>();
+    try {
+      double[] boundaryBox = locQueryBounds(latitude, longitude, r);
+      PreparedStatement ps = dbcon.prepareStatement(locQuery);
+      ps.setDouble(1, boundaryBox[0]); // n hemi (+lat) n bound will be > lat
+      ps.setDouble(2, boundaryBox[2]); // n hemi (+lat) s bound will be < lat
+      ps.setDouble(3, boundaryBox[1]); // w hemi (-long) w bound will be < long
+      ps.setDouble(4, boundaryBox[3]); // w hemi (-long) e bound will be > long
+
+      ResultSet locResult = ps.executeQuery();
+      logger.debug("executing {}", locResult.getStatement().toString());
+
+      if (locResult.isBeforeFirst()) {
+        while (locResult.next()) {
+          nearby.add(new Location(locResult.getInt("id")));
+        }
+        logger.debug("found {} locations within {}m of {} / {}",
+            nearby.size(), r, latitude, longitude);
+      } else {
+        logger.info("No locations found within {}m of {} / {}", r, latitude, longitude);
+      }
+    } finally {
+      dbcon.close();
+    }
+
+    return locRadiusFilter(nearby, latitude, longitude, r);
   }
 
-  /**
-   * Have a javadoc comment. We are only here to appease stylecheck.
-   * Quality is job 4 for the moment. Actual comments to come.
-   */
+  // filter a list of box-bounded locations, down to a circle-bounded one
+  // TODO: extremely faulty algorithm. barely adequate for beta release.
 
-  public Boolean unModerate() {
-    moderated = false;
-    // update db
-    return moderated;
+  private static List<Location> locRadiusFilter(List<Location> in,
+      double latitude, double longitude, double r) {
+
+    List<Location> out = new ArrayList<>(in.size());
+    for (Location l : in) {
+      double deltaLat = l.latitude - latitude;
+      double deltaLong = l.longitude - longitude;
+      double delta = Math.sqrt((deltaLat * deltaLat) + (deltaLong * deltaLong));
+      if (delta * EARTH_MEAN_GPS_ARC_LENGTH_METERS <= r) {
+        out.add(l);
+      }
+    }
+    return out;
+  }
+
+  // Get the corner GPS coordinates of a box with height and width 2r,
+  // centered on this location, for feeding into a SQL query that will
+  // find nearby locations. I suspect that doing it as a radius directly
+  // will make the query very slow.
+  //
+  //   radius r in meters => [ west edge, east edge, north edge, south edge ]
+  //
+  // THIS ALGORITHM MAKES ALL THE TERRIBLE ASSUMPTIONS. It turns out that
+  // doing this right is fantastically complicated. Some of the assumptions
+  // are probably reasonable to keep long-term, since we don't have to be super
+  // accurate or precise with any of this. For the requirements around the beta
+  // release, TERRIBLE will sufice.
+  //
+  // These are probably ok to keep long-term:
+  //   1. the Earth is spherical
+  //
+  // These are debatable; limitations for the beta make these reasonable assumptions
+  // but afterward, we will almost certainly want to eliminate some or all
+  //   1. at the one-mile scale, we can probably disregard the various error terms
+  //      resulting from trying to pretend the surface of the earth is flat.
+  //   2. same for around 40-50 degrees north latitude; distance subtended by
+  //      degrees longitude are not constant but vary by latitude.
+  //      (i.e. the errors will be huge near the poles)
+  //
+  // These are only acceptable for the beta:
+  //   1. don't bother doing the right thing at the meridians, poles, or equator.
+  //
+
+  private static double[] locQueryBounds(double latitude, double longitude, double r) {
+    double[] corners = {0, 0, 0, 0};
+    //
+    // 0.0001 degree latitude is ~11.1 meters
+    // TEMPORARY: we are going to pretend that 0.0001 degree longitude
+    //            is always ~11.1 meters, and doesn't change depending on latitude.
+    double displacement = r / EARTH_MEAN_GPS_ARC_LENGTH_METERS;
+    corners[0] = latitude + displacement;
+    corners[1] = longitude + displacement;
+    corners[2] = latitude - displacement;
+    corners[3] = longitude - displacement;
+    return corners;
   }
 }

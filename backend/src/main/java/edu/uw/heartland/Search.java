@@ -2,7 +2,7 @@
 
 package edu.uw.heartland;
 
-import edu.uw.heartland.Config;
+import edu.uw.Heartland;
 import edu.uw.heartland.Location;
 import edu.uw.heartland.User;
 import java.sql.Connection;
@@ -20,7 +20,6 @@ import org.slf4j.LoggerFactory;
 
 public class Search {
   private static final Logger logger = LoggerFactory.getLogger(Search.class);
-  private final Config hconf;
   private Location location;
   private User user;
   // tries
@@ -34,8 +33,7 @@ public class Search {
    * Quality is job 4 for the moment. Actual comments to come.
    */
 
-  public Search(final Config confObj, final String user, final Location location) {
-    hconf = confObj;
+  public Search(final String user, final Location location) {
     // query db
   }
 }
