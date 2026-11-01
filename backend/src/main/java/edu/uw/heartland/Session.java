@@ -2,8 +2,8 @@
 
 package edu.uw.heartland;
 
+import edu.uw.Heartland;
 import edu.uw.heartland.AuthException;
-import edu.uw.heartland.Config;
 import edu.uw.heartland.db.NoRecordException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -24,10 +24,28 @@ import org.slf4j.LoggerFactory;
 public class Session {
   private static final long SESSION_DURATION = 4 * 3600; // in seconds
   private static final Logger logger = LoggerFactory.getLogger(Session.class);
-  private final Config hconf;
   private String sessionId;
   private Integer userId;
   private Timestamp expires;
+
+  /**
+   * API session validator.
+   *
+   * @param sid Session ID.
+   * @return User ID of the user who owns this session.
+   * @throws SQLException on database fault.
+   * @throws AuthException on expired session, or any kind of failure to retrieve
+   *     session data. No such session, failure of SELECT, etc.
+   */
+
+  public static Integer validate(final String sid)
+      throws AuthException, SQLException {
+    Session s = new Session(sid);
+    if (s.valid()) {
+      return s.userId;
+    }
+    throw new AuthException("Session expired for uid " + s.userId);
+  }
 
   /**
    * Create a new session and insert it into the database. Session is valid
@@ -35,7 +53,6 @@ public class Session {
    * time, the session is considered expired and cannot be used, although it
    * can still be instantiated (until it is removed from the database).
    *
-   * @param confObj Heartland configuration object.
    * @param uid User ID of authenticated user associated with this session.
    * @param seed Input to provide the session ID generator. Intended to facilitate uniqueness.
    * @return Heartland session ID.
@@ -43,10 +60,10 @@ public class Session {
    * @throws AuthException on any kind of failure to insert session record.
    */
 
-  public static String create(final Config confObj, final Integer uid, final String seed)
+  public static String create(final Integer uid, final String seed)
       throws AuthException, SQLException {
 
-    Connection dbcon = confObj.db().connect();
+    Connection dbcon = Heartland.config().db().connect();
     String sessionId = uniqueId(seed);
     String sessionInsert = "INSERT INTO Sessions (id, user_id, expires) VALUES (?, ?, ?)";
 
@@ -77,17 +94,15 @@ public class Session {
    * <p><b>Warning:</b> Session IDs are assumed to be unique. If a duplicate
    * Session ID is ever entered, things can go <b>badly wrong</b>.
    *
-   * @param confObj Heartland configuration object.
    * @param sessionId Session ID.
    * @throws SQLException on database fault.
    * @throws AuthException on any kind of failure to retrieve session data.
    *     No such session, failure of SELECT, etc.
    */
 
-  public Session(final Config confObj, final String sessionId)
+  public Session(final String sessionId)
       throws AuthException, SQLException {
-    hconf = confObj;
-    Connection dbcon = confObj.db().connect();
+    Connection dbcon = Heartland.config().db().connect();
     String sessionQuery = "SELECT * FROM Sessions WHERE id = ? ORDER BY expires LIMIT 1";
 
     // 'ORDER BY expires' can help limit the scale of catastrophe in case
@@ -169,7 +184,7 @@ public class Session {
    */
 
   public User user() throws NoRecordException, SQLException {
-    return new User(hconf, userId);
+    return new User(userId);
   }
 
   // calculate a session expiration date (based on some fixed period elapsed from now())

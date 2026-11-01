@@ -1,4 +1,13 @@
+/**
+ * Integration tests for Heartland Config class
+ */
+
+package edu.uw.heartland;
+
 import edu.uw.heartland.*;
+import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.*;
 import java.util.*;
 import org.junit.jupiter.api.*;
@@ -6,6 +15,32 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 public class ConfigTest {
+  private static final String QA_CONFIGFILE = "Heartland_qa_junit.conf";
+  private static final String QA_DB_INSTANCE = "Heartland_qa_junit.db";
+  private static final String QA_DB_URI = "jdbc:sqlite:" + QA_DB_INSTANCE;
+  private static final Integer QA_LISTEN_PORT = 31063;
+
+  public static void dbReset() throws IOException, InterruptedException {
+    destroyTestDb();
+    createTestDb();
+  }
+
+  @BeforeAll
+  public static void initEnv() throws IOException, InterruptedException {
+    if (!cfgExists()) {
+      createTestConfigFile();
+    }
+    if (!dbExists()) {
+      createTestDb();
+    }
+    edu.uw.Heartland.config().read(QA_CONFIGFILE);
+  }
+
+  @AfterAll
+  public static void cleanup() {
+    destroyTestConfigFile();
+    destroyTestDb();
+  }
 
   @Test
   @Order(100)
@@ -55,7 +90,36 @@ public class ConfigTest {
         }, "Failed to drop test table and close connection, for some reason?");
 
     dbcon.close();
-
   }
 
+  private static Boolean cfgExists() {
+    return Files.isReadable(Path.of(QA_CONFIGFILE));
+  }
+
+  private static Boolean dbExists() {
+    return Files.isReadable(Path.of(QA_DB_INSTANCE));
+  }
+
+  private static void createTestConfigFile() throws IOException {
+    Path cfgFile = Path.of(QA_CONFIGFILE);
+    String cfgText = "DB_URI=" + QA_DB_URI + "\n"
+        + "LISTEN_PORT=" + QA_LISTEN_PORT + "\n";
+    Files.writeString(cfgFile, cfgText);
+  }
+
+  private static void destroyTestConfigFile() {
+    File dbf = new File(QA_CONFIGFILE);
+    dbf.delete();
+  }
+
+  private static void createTestDb() throws IOException, InterruptedException {
+    String[] cmd = {"sqlite3", QA_DB_INSTANCE, "-cmd", ".read ../build/data/schema.sql", ""};
+    Process p = Runtime.getRuntime().exec(cmd);
+    int rc = p.waitFor();
+  }
+
+  private static void destroyTestDb() {
+    File dbf = new File(QA_DB_INSTANCE);
+    dbf.delete();
+  }
 }

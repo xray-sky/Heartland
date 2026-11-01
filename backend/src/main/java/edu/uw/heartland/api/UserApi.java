@@ -1,0 +1,86 @@
+package edu.uw.heartland.api;
+
+import edu.uw.heartland.AuthException;
+import edu.uw.heartland.Session;
+import edu.uw.heartland.User;
+import edu.uw.heartland.api.JsonUtil;
+import edu.uw.heartland.db.DuplicateRecordException;
+import edu.uw.heartland.db.NoRecordException;
+import io.javalin.Javalin;
+import io.javalin.http.Context;
+import io.javalin.http.HttpStatus;
+import java.sql.SQLException;
+import java.util.HashMap;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Container class for API routes - User API.
+ */
+
+public final class UserApi {
+  private static final Logger logger = LoggerFactory.getLogger(UserApi.class);
+
+  // this class is not instantiable
+  private UserApi() {}
+
+  /**
+   * /join route handler.
+   *
+   * @param ctx associated Context object
+   * @throws AuthException on any kind of authentication failure.
+   *     No such user, wrong password, locked account, failure to insert session, etc.
+   * @throws DuplicateRecordException in the event there is already a user with the same name.
+   * @throws NoRecordException if there is no user with this id.
+   * @throws SQLException on database fault.
+   */
+
+  public static void join(Context ctx)
+      throws AuthException, DuplicateRecordException, NoRecordException, SQLException {
+    Map<String, String> request = new HashMap<>();
+    Map<String, Object> reply = new HashMap<>();
+    ctx.res().setHeader("Content-Type", "application/json");
+
+    request = JsonUtil.parseJson(ctx.body());
+    String u = request.get("username");
+    String p = request.get("password");
+
+    if (User.create(u, p)) {
+      Session s = new Session(User.authenticate(u, p));
+      reply.put("session_id", s.id());
+      reply.put("expires", s.expires());
+      ctx.result(JsonUtil.makeJson(reply)).status(HttpStatus.OK);
+    } else {
+      reply.put("message", "Unknown failure creating user.");
+      ctx.result(JsonUtil.makeJson(reply)).status(HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+  }
+
+  /**
+   * /login route handler.
+   *
+   * @param ctx associated Context object
+   * @throws AuthException on any kind of authentication failure.
+   *     No such user, wrong password, locked account, failure to insert session, etc.
+   * @throws NoRecordException if there is no user with this id.
+   * @throws SQLException on database fault.
+   */
+
+  public static void login(Context ctx)
+      throws AuthException, NoRecordException, SQLException {
+    Map<String, String> request = new HashMap<>();
+    Map<String, Object> reply = new HashMap<>();
+    ctx.res().setHeader("Content-Type", "application/json");
+
+    request = JsonUtil.parseJson(ctx.body());
+    String u = request.get("username");
+    String p = request.get("password");
+
+    Session s = new Session(User.authenticate(u, p));
+    reply.put("session_id", s.id());
+    reply.put("expires", s.expires());
+    ctx.result(JsonUtil.makeJson(reply)).status(HttpStatus.OK);
+  }
+
+}

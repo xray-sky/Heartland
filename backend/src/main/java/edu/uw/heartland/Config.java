@@ -3,6 +3,7 @@
  *
  *  TODO: sqlite needs foreign key constraints enabled _at every connection_??
  *          https://stackoverflow.com/questions/9774923/how-do-you-enforce-foreign-key-constraints-in-sqlite-through-java
+ *  TODO: local photo storage - create storage directory/ies if missing
  */
 
 package edu.uw.heartland;
@@ -27,6 +28,8 @@ public final class Config {
   private static final Logger logger = LoggerFactory.getLogger(Config.class);
   private static final Integer DEFAULT_PORT = 31062;
   private static final Integer DEFAULT_DB_PORT = 5432;
+  private static final Integer DEFAULT_PHOTO_SIZE_LIMIT_MB = 15;
+  private static final String DEFAULT_PHOTO_TMP_DIR = ".phototmp";
   private static final String DEFAULT_DBFILE = "Heartland.db";
   private static final String RDS_DB_NAME = "heartland";
   private Integer port = DEFAULT_PORT;
@@ -34,7 +37,10 @@ public final class Config {
   private String awsRdsHostname = "";
   private String awsS3Bucket = "";
   private String dbUser = "melonkuma";
+  private Integer photoSz = DEFAULT_PHOTO_SIZE_LIMIT_MB;
+  private String photoTmp = DEFAULT_PHOTO_TMP_DIR;
   private String dbUri = "jdbc:sqlite:" + DEFAULT_DBFILE;
+  private String cfile;
 
   /**
    * Use all the default values.
@@ -43,8 +49,7 @@ public final class Config {
 
   public Config() {
     logger.info("No config file - using default parameters.");
-    initLocalDb();
-    initLocalPhotoStore();
+    reinit();
   }
 
   /**
@@ -53,16 +58,23 @@ public final class Config {
    */
 
   public Config(final String cfile) throws FileNotFoundException {
+    read(cfile);
+    reinit();
+  }
+
+  /**
+   * Reads stored configuration information from a file.
+   *
+   * @param cfile Configuration file containing KEY=VALUE pairs, one per line.
+   */
+
+  public void read(final String cfile) throws FileNotFoundException {
+    logger.info("Using {} for configuration.", cfile);
 
     // parse the config file
-    logger.info("Using {} for configuration.", cfile);
     List<Entry<String, String>> configlist = readConfig(cfile);
     for (Entry<String, String> p : configlist) {
       switch (p.getKey()) {
-        case "LISTEN_PORT":
-          port = Integer.parseInt(p.getValue());
-          logger.debug("overriding listen port: {}", port);
-          break;
         case "AWS_RDS_HOSTNAME":
           awsRdsHostname = p.getValue();
           logger.debug("using AWS RDS URI: {}", awsRdsHostname);
@@ -71,9 +83,21 @@ public final class Config {
           awsS3Bucket = p.getValue();
           logger.debug("using AWS S3 Bucket: {}", awsS3Bucket);
           break;
-        case "DB_USER":
-          dbUser = p.getValue();
-          logger.debug("overriding database user: {}", dbUser);
+        case "DB_URI":
+          dbUri = p.getValue();
+          logger.debug("overriding database URI: {}", dbUri);
+          break;
+        case "LISTEN_PORT":
+          port = Integer.parseInt(p.getValue());
+          logger.debug("overriding listen port: {}", port);
+          break;
+        case "PHOTO_MAX_SIZE_MB":
+          photoSz = Integer.parseInt(p.getValue());
+          logger.debug("overriding max photo upload size: {}", photoSz);
+          break;
+        case "PHOTO_TMP_DIR":
+          photoTmp = p.getValue();
+          logger.debug("overriding max photo upload size: {}", photoTmp);
           break;
         default:
           logger.debug("ignoring unknown config item: {}", p.getKey());
@@ -97,8 +121,32 @@ public final class Config {
   }
 
   /**
-   * TCP listen port. you know what. eat a banana.
-   * things.
+   * Name of the currently active config file. Returns null if
+   *     no config file was provided (thus running with default config).
+   */
+
+  public String file() {
+    return cfile;
+  }
+
+  /**
+   * Maximum allowable photo upload size. In MB.
+   */
+
+  public Integer photoMaxSz() {
+    return photoSz;
+  }
+
+  /**
+   * Local directory for temporary storage of photo uploads.
+   */
+
+  public String photoTempDir() {
+    return photoTmp;
+  }
+
+  /**
+   * HTTP(S) TCP listen port.
    */
 
   public Integer port() {
@@ -106,18 +154,30 @@ public final class Config {
   }
 
   /**
-   * The database. you know what. eat a typewriter.
-   * things.
+   * Local photo storage flag.
+   *
+   * @return true if we are doing our own object store (and have the /photos
+   *     endpoint enabled); false if we are using S3 or some other remote service.
+   */
+
+  public Boolean localObjStore() {
+    if (awsS3Bucket.isEmpty()) {
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * JDBC ConnectionManager object for configured database.
    */
 
   public ConnectionManager db() {
     return new ConnectionManager(dbUri, dbPort, dbUser, awsRdsHostname);
   }
 
-  public void setDbUri(final String uri) {
-    dbUri = uri;
-  }
-
+  // Parse the config file.
+  // reads KEY=VALUE pairs from cfile; ignores comment lines (starting '#')
+  //
   // allow File exceptions to cause process termination with abnormal
   // status.
 
@@ -127,18 +187,33 @@ public final class Config {
     List<Entry<String, String>> config = new ArrayList<>();
 
     // pretty fragile but should cover us to get things moving.
-    // reads KEY=VALUE pairs from cfile; ignores comment lines (starting '#')
     Scanner fileScanner = new Scanner(cfile);
     while (fileScanner.hasNextLine()) {
       String line = fileScanner.nextLine().trim();
       if (!line.isEmpty() && !line.startsWith("#")) {
         String[] keyval = line.split("=", 2);
-        config.add(new SimpleEntry<>(keyval[0], keyval[1]));
+        if (!keyval[1].isEmpty()) {
+          config.add(new SimpleEntry<>(keyval[0], keyval[1]));
+        }
       }
     }
 
     fileScanner.close();
     return config;
+  }
+
+  private void reinit() {
+    if (dbUri.startsWith("aws:")) {
+      initRemoteDb();
+    } else {
+      initLocalDb();
+    }
+
+    if (awsS3Bucket.isEmpty()) {
+      initLocalPhotoStore();
+    } else {
+      initRemotePhotoStore();
+    }
   }
 
   private void initLocalDb() {

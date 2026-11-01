@@ -7,7 +7,6 @@ and may return
 
 * 401 Unauthorized { message: [string] }
 	Invalid session token
-* 403 Forbidden { message: [string ] }
 	Session expired - login auth required
 
 All methods may additionally return for unspecified error conditions:
@@ -59,32 +58,32 @@ POST { location_id: [integer] }
 
 POST { }
 
-### /location - location’s photo ref
+### /location - location’s public info
 
-POST { location_id: [ integer ] }
+POST { location_id: [integer] }
 
 #### Returns
 
-* 200 OK { uri: [URI of location photo] }
+* 200 OK { name: [string], hearts: [integer], submitter: [string], photoUri: [URI of location photo] }
 * 404 Not Found { message: [string] }
 	Invalid location ID
 
 ### /nearby - nearby locations to potentially explore
 
 POST
-{ location_data: [TBD], radius: [float?] }
+{ latitude: [float], longitude: [float], radius: [float; in meters] }
 
 #### Returns
 
-* 200 OK { locations: [array of location_ids] }
+* 200 OK { count: [integer], locations: [array of location objects, as from /location] }
 
 #### /leaderboard - leaderboard of users sorted by some metric
 
 POST
-{ board_id: [integer] }
+{ board_id: [integer], limit: [integer; optional] }
 
 #### Optional
-{ limit: [integer] }	only return top n leaders (not specified (default): 100 / 0: all)
+limit:	only return top n leaders (not specified (default): 100 / 0: all)
 
 #### Returns
 
@@ -100,7 +99,12 @@ POST {}
 
 ### /submit - add a new location
 
-POST { bitmap: [binary image data] }
+Content-Type: *multipart/form-data*
+
+POST
+ body: { name: [string; optional] }
+ bitmap: _image-file_
+
 
 #### Returns
 
