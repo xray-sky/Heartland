@@ -13,12 +13,12 @@ CREATE TABLE Users (
 
 CREATE TABLE Sessions (
   id VARCHAR(32) PRIMARY KEY,
-  user_id VARCHAR(32) REFERENCES Users(id),
+  user_id INTEGER REFERENCES Users(id),
   expires TIMESTAMP NOT NULL
 );
 
 CREATE TABLE Searches (
-  user_id VARCHAR(32) REFERENCES Users(id),
+  user_id INTEGER REFERENCES Users(id),
   loc_id INTEGER REFERENCES Locations(id),
   num_tries INTEGER NOT NULL,
   success_flag BOOLEAN NOT NULL,

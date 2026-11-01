@@ -26,13 +26,14 @@ import org.slf4j.LoggerFactory;
 public final class Config {
   private static final Logger logger = LoggerFactory.getLogger(Config.class);
   private static final Integer DEFAULT_PORT = 31062;
+  private static final Integer DEFAULT_DB_PORT = 5432;
   private static final String DEFAULT_DBFILE = "Heartland.db";
+  private static final String RDS_DB_NAME = "heartland";
   private Integer port = DEFAULT_PORT;
-  private String awsApiKey = "";
-  private String awsRdsUri = "";
+  private Integer dbPort = DEFAULT_DB_PORT;
+  private String awsRdsHostname = "";
   private String awsS3Bucket = "";
   private String dbUser = "melonkuma";
-  private String dbPassword = "";
   private String dbUri = "jdbc:sqlite:" + DEFAULT_DBFILE;
 
   /**
@@ -62,13 +63,9 @@ public final class Config {
           port = Integer.parseInt(p.getValue());
           logger.debug("overriding listen port: {}", port);
           break;
-        case "AWS_API_KEY":
-          awsApiKey = p.getValue();
-          logger.debug("using AWS API key: <hidden>");
-          break;
-        case "AWS_RDS_URI":
-          awsRdsUri = p.getValue();
-          logger.debug("using AWS RDS URI: {}", awsRdsUri);
+        case "AWS_RDS_HOSTNAME":
+          awsRdsHostname = p.getValue();
+          logger.debug("using AWS RDS URI: {}", awsRdsHostname);
           break;
         case "AWS_S3_BUCKET":
           awsS3Bucket = p.getValue();
@@ -78,17 +75,13 @@ public final class Config {
           dbUser = p.getValue();
           logger.debug("overriding database user: {}", dbUser);
           break;
-        case "DB_PASSWORD":
-          dbPassword = p.getValue();
-          logger.debug("overriding database password: <hidden>");
-          break;
         default:
           logger.debug("ignoring unknown config item: {}", p.getKey());
           break;
       }
     }
 
-    if (awsRdsUri.isEmpty()) {
+    if (awsRdsHostname.isEmpty()) {
       initLocalDb();
     } else {
       initRemoteDb();
@@ -99,6 +92,8 @@ public final class Config {
     } else {
       initRemotePhotoStore();
     }
+
+    logger.info("Database URI: {}", dbUri);
   }
 
   /**
@@ -116,7 +111,7 @@ public final class Config {
    */
 
   public ConnectionManager db() {
-    return new ConnectionManager(dbUri);
+    return new ConnectionManager(dbUri, dbPort, dbUser, awsRdsHostname);
   }
 
   public void setDbUri(final String uri) {
@@ -155,7 +150,8 @@ public final class Config {
   }
 
   private void initRemoteDb() {
-    dbUri = "jdbc:postgresql:" + awsRdsUri;
+    dbUri = "jdbc:postgresql://" + awsRdsHostname + ":" + dbPort + "/" + RDS_DB_NAME;
+    logger.debug("using remote PostgreSQL database: {}", dbUri);
   }
 
   private void initRemotePhotoStore() {

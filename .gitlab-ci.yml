@@ -26,17 +26,23 @@ stages:
   - test
   - build
 backend-lint-job:
+  variables:
+    GIT_CLEAN_FLAGS: "-ffdx -e mobile/node_modules/"
   stage: lint
   script:
     - cd backend
     - mvn checkstyle:check
 backend-build-job:
+  variables:
+    GIT_CLEAN_FLAGS: "-ffdx -e mobile/node_modules/"
   stage: build
   script:
     - cd backend
     - mvn install
     - mvn package
 backend-test-job:
+  variables:
+    GIT_CLEAN_FLAGS: "-ffdx -e mobile/node_modules/"
   stage: test
   script:
     - cd backend
