@@ -5,7 +5,7 @@
     <!-- project coordinates - values which uniquely identify this project -->
     <groupId>edu.uw</groupId>
     <artifactId>Heartland</artifactId>
-    <version>0.8.5</version>
+    <version>0.9.6</version>
 
     <!-- library dependencies -->
     <dependencies>
@@ -97,6 +97,7 @@
                     <target>21</target>
                     <compilerArgs>
                         <arg>-Xlint:deprecation</arg>
+                        <arg>-Xlint:removal</arg>
                         <arg>-Xlint:unchecked</arg>
                     </compilerArgs>
                 </configuration>

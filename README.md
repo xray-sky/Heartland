@@ -30,14 +30,53 @@ https://docs.google.com/document/d/1yI2B4yHnGbFjTyb6vV-FGl5RvD-2EkqN5XMAV_kF4IE/
 
 ## Repository structure
 
-At the moment, none to speak of. We've been allowed no time to think through it.
-
-* /build - build related assets - db initialization, sample data import & tools
 * /doc - assorted project documentation. API ref, ER diagrams, etc.
 * /reports - weekly status reports (markdown). no interdependencies with any other
 part of the repo.
+* /build - build related assets - db initialization, sample data import & tools
 * /backend - backend code & tests
 * /mobile - mobile app code, tests, assets, etc.
+
+# Backend API (`backend/`)
+
+Java 21, with maven. See docs/build_backend.md for lint/test/build instructions.
+
+### Layout
+
+Maven standard directory structure.
+
+### Run it
+
+Hosting requirements:
+
+* Some host the mobile app can reach via IP (internet, local network, etc.)
+* Java 21+. The app is packaged as a standalone .jar which includes all dependencies.
+* object store: default - local directory, served through regular API.
+  can be optionally configured (pending feature) to use Amazon S3 instead.
+* database: default - local sqlite3.
+  can be optionally configured to use Amazon RDB postgresql instead.
+
+Custom backend configuration can be supplied in `./Heartland.conf`. The defaults are
+sufficient to run locally on sqlite3, with photos served from the local filesystem through
+the `/photos` endpoint. (The app will not serve this endpoint if S3 is used.)
+
+After building,
+```bash
+cd backend
+java -jar target/Heartland-$(awk -F'[<>]' '/<version>/ { print $3 ; exit }' pom.xml).jar
+```
+
+### Running and adding tests
+
+Tests use JUnit Jupiter and are integrated with maven.
+
+```bash
+cd backend
+mvn test
+```
+
+To add a test, create test classes in `test/main/java/edu/uw/heartland`. Maven will
+automatically add them to the `test` target.
 
 # Mobile app (`mobile/`)
 

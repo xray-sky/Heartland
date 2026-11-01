@@ -2,10 +2,12 @@ package edu.uw;
 
 import edu.uw.heartland.AuthException;
 import edu.uw.heartland.Config;
-import edu.uw.heartland.api.ApiException;
+import edu.uw.heartland.GameplayException;
+import edu.uw.heartland.api.ExceptionController;
+import edu.uw.heartland.api.GameplayController;
 import edu.uw.heartland.api.JsonUtil;
-import edu.uw.heartland.api.LocationApi;
-import edu.uw.heartland.api.UserApi;
+import edu.uw.heartland.api.LocationController;
+import edu.uw.heartland.api.UserController;
 import edu.uw.heartland.db.DuplicateRecordException;
 import edu.uw.heartland.db.NoRecordException;
 import io.javalin.Javalin;
@@ -89,23 +91,30 @@ public final class Heartland {
       // Common exception handling
 
       // Heartland backend exceptions
-      config.routes.exception(AuthException.class, ApiException::auth);
-      config.routes.exception(NoRecordException.class, ApiException::notFound);
-      config.routes.exception(DuplicateRecordException.class, ApiException::dupRecord);
+      config.routes.exception(AuthException.class, ExceptionController::auth);
+      config.routes.exception(NoRecordException.class, ExceptionController::notFound);
+      config.routes.exception(DuplicateRecordException.class, ExceptionController::dupRecord);
+      config.routes.exception(GameplayException.class, ExceptionController::gamePlay);
 
       // core module exceptions. for now they are all handled the same.
-      config.routes.exception(ImagingException.class, ApiException::core);
-      config.routes.exception(JacksonException.class, ApiException::core);
-      config.routes.exception(SQLException.class, ApiException::core);
+      config.routes.exception(ImagingException.class, ExceptionController::core);
+      config.routes.exception(JacksonException.class, ExceptionController::core);
+      config.routes.exception(SQLException.class, ExceptionController::core);
       // catch anything else
-      config.routes.exception(Exception.class, ApiException::core);
+      config.routes.exception(Exception.class, ExceptionController::core);
 
       // Heartland API
 
-      config.routes.post("/join", UserApi::join);
-      config.routes.post("/login", UserApi::login);
-      config.routes.post("/nearby", LocationApi::nearby);
-      config.routes.post("/submit", LocationApi::submit);
+      config.routes.post("/join", UserController::join);
+      config.routes.post("/login", UserController::login);
+
+      config.routes.post("/abandon", GameplayController::abandon);
+      config.routes.post("/begin", GameplayController::begin);
+      config.routes.post("/verify", GameplayController::verify);
+
+      config.routes.post("/location", LocationController::location);
+      config.routes.post("/nearby", LocationController::nearby);
+      config.routes.post("/submit", LocationController::submit);
 
       // if we are not using S3, enable file serving on /photos
       if (cf.localObjStore()) {
@@ -119,7 +128,7 @@ public final class Heartland {
       // garbage - temp - exercise - test
 
       config.routes.get("/status", ctx -> ctx.result("It works.\n"));
-      // config.routes.post("/ptest", LocationApi::ptest);
+      // config.routes.post("/ptest", LocationController::ptest);
 
     }).start(cf.port());
   }
