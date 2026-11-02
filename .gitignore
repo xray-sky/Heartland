@@ -10,4 +10,6 @@
 apache-maven-*/**
 backend/photos/**
 backend/.phototmp/**
+heartland-deploy/
+heartland-deploy.zip
 
