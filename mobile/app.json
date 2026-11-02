@@ -17,6 +17,11 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
+      "config": {
+        "googleMaps": {
+          "apiKey": "AIzaSyCi-6deJtXi5EIdVP1m_4t5y4T_xiSwjC0"
+        }
+      },
       "predictiveBackGestureEnabled": false
     },
     "web": {
@@ -25,6 +30,12 @@
     "plugins": [
       "expo-router",
       "expo-status-bar",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Heartland uses your location to show what's nearby."
+        }
+      ],
       "expo-font"
     ]
   }

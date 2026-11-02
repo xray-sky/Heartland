@@ -10,6 +10,8 @@ export const colors = {
   maroonTint: '#9E45541A',
   shadow: '#54212B24',
   shadowLight: '#54212B12',
+  // Search-radius fill on the real map, 0x22 ≈ 13%.
+  maroonFill: '#9E455422',
   shadowSoft: '#54212B0F',
 } as const;
 
@@ -19,6 +21,7 @@ export const fonts = {
 
 export const fontSizes = {
   title: 28,
+  message: 16,
   postcardTitle: 20,
   section: 17,
   cardTitle: 16,
@@ -209,4 +212,13 @@ export const activeHunt = {
   cardWidth: 118,
   cardPhoto: { width: 92, height: 95 },
   actionsInset: { side: 17, bottom: 12 },
+} as const;
+
+// Discover's real map (react-native-maps).
+export const discoverMap = {
+  maxHeight: 396,
+  // Space around the search circle when the map zooms to fit it.
+  edgePadding: 40,
+  circleStrokeWidth: 2,
+  circleDash: [6, 6],
 } as const;

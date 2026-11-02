@@ -23,9 +23,6 @@ export type NearbyResponse = {
   completed: number[];
 };
 
-// Search radius the Discover map is drawn for.
-export const MOCK_SEARCH_RADIUS_MILES = 5;
-
 // Every hunt is distinct and has its own photo. One (West Point Light) is already completed.
 export const mockNearbyResponse: NearbyResponse = {
   count: 4,
