@@ -202,11 +202,38 @@ public final class Config {
     return config;
   }
 
+  /**
+   * Reads the environmental variables from Elastic Beanstalk when deployed,
+   * instead of using conf or local variables.
+   */
+
+  public void readDeployedEnvironment() {
+
+    String hostname = System.getenv("AWS_RDS_HOSTNAME");
+    String username = System.getenv("DB_USER");
+    String listenPort = System.getenv("LISTEN_PORT");
+    if (hostname != null && !hostname.isBlank()) {
+      awsRdsHostname = hostname;
+    }
+
+    if (username != null && !username.isBlank()) {
+      dbUser = username;
+    }
+    if (listenPort != null && !listenPort.isBlank()) {
+      port = Integer.parseInt(listenPort);
+    }
+
+    reinit();
+
+    logger.info("Database URI: {}", dbUri);
+    logger.info("Listening on port: {}", port);
+  }
+
   private void reinit() {
-    if (dbUri.startsWith("aws:")) {
-      initRemoteDb();
-    } else {
+    if (awsRdsHostname.isEmpty()) {
       initLocalDb();
+    } else {
+      initRemoteDb();
     }
 
     if (awsS3Bucket.isEmpty()) {

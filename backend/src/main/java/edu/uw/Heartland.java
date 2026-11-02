@@ -72,6 +72,7 @@ public final class Heartland {
       cf.read(args[1]);
     }
 
+    cf.readDeployedEnvironment();
     // start the API
 
     logger.info("Listening on port {}.", cf.port());
