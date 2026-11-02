@@ -13,11 +13,11 @@ import org.slf4j.LoggerFactory;
  * Container class for API routes - Exception handlers.
  */
 
-public final class ApiException {
-  private static final Logger logger = LoggerFactory.getLogger(ApiException.class);
+public final class ExceptionController {
+  private static final Logger logger = LoggerFactory.getLogger(ExceptionController.class);
 
   // this class is not instantiable
-  private ApiException() {}
+  private ExceptionController() {}
 
   /**
    * AuthException handler.
@@ -50,6 +50,17 @@ public final class ApiException {
 
   public static void notFound(Throwable cause, Context ctx) {
     applicationError(cause, ctx, HttpStatus.NOT_FOUND);
+  }
+
+  /**
+   * GameplayException handler.
+   *
+   * @param cause associated Exception object
+   * @param ctx associated Context object
+   */
+
+  public static void gamePlay(Throwable cause, Context ctx) {
+    applicationError(cause, ctx, HttpStatus.IM_A_TEAPOT);
   }
 
   /**

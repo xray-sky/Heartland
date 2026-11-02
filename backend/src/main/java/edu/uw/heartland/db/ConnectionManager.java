@@ -56,7 +56,7 @@ public class ConnectionManager {
     if (uri.startsWith("jdbc:sqlite:")) {
       try {
         con = DriverManager.getConnection(uri);
-        logger.info("Successfully connected to database: {}", uri);
+        logger.debug("Successfully connected to database: {}", uri);
       } catch (SQLException e) {
         logger.error("Failed to connect to SQLite database: {}", uri, e);
         throw e;
@@ -66,7 +66,7 @@ public class ConnectionManager {
       try {
         String token = RdsAuth.generateToken(awsRdsHostname, dbPort, dbUser);
         con = DriverManager.getConnection(uri, dbUser, token);
-        logger.info("Successfully connected to database: {}", uri);
+        logger.debug("Successfully connected to database: {}", uri);
 
       } catch (SdkException e) {
         logger.error("Failed to generate AWS authentication token", e);

@@ -19,11 +19,11 @@ import org.slf4j.LoggerFactory;
  * Container class for API routes - User API.
  */
 
-public final class UserApi {
-  private static final Logger logger = LoggerFactory.getLogger(UserApi.class);
+public final class UserController {
+  private static final Logger logger = LoggerFactory.getLogger(UserController.class);
 
   // this class is not instantiable
-  private UserApi() {}
+  private UserController() {}
 
   /**
    * /join route handler.

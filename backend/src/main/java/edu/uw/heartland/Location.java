@@ -181,6 +181,24 @@ public class Location {
   }
 
   /**
+   * Checks whether this location is within some radius of some GPS position.
+   *
+   * <p>TODO: BARELY ADEQUATE FOR BETA RELEASE ONLY (see notes below)
+   *
+   * @param latitude latitude component of GPS position
+   * @param longitude longitude component of GPS position
+   * @param r boundary radius around our location, in meters
+   * @return true if position is within r meters of our location. false otherwise.
+   */
+
+  public Boolean within(final double latitude, final double longitude, final double r) {
+    double deltaLat = this.latitude - latitude;
+    double deltaLong = this.longitude - longitude;
+    double delta = Math.sqrt((deltaLat * deltaLat) + (deltaLong * deltaLong));
+    return delta * EARTH_MEAN_GPS_ARC_LENGTH_METERS <= r;
+  }
+
+  /**
    * From a given position, search within the given radius for all (non-moderated)
    * locations known to the system.
    *
@@ -188,7 +206,7 @@ public class Location {
    *
    * @param latitude latitude of search center
    * @param longitude longitude of search center
-   * @param r radius within which to search
+   * @param r radius within which to search, in meters
    * @return a List of Location objects within the search boundary.
    * @throws NoRecordException if somehow there is a non-existent Location returned.
    *     This should never, happen. Ever.
@@ -232,15 +250,12 @@ public class Location {
   // filter a list of box-bounded locations, down to a circle-bounded one
   // TODO: extremely faulty algorithm. barely adequate for beta release.
 
-  private static List<Location> locRadiusFilter(List<Location> in,
-      double latitude, double longitude, double r) {
+  private static List<Location> locRadiusFilter(final List<Location> in,
+      final double latitude, final double longitude, final double r) {
 
     List<Location> out = new ArrayList<>(in.size());
     for (Location l : in) {
-      double deltaLat = l.latitude - latitude;
-      double deltaLong = l.longitude - longitude;
-      double delta = Math.sqrt((deltaLat * deltaLat) + (deltaLong * deltaLong));
-      if (delta * EARTH_MEAN_GPS_ARC_LENGTH_METERS <= r) {
+      if (l.within(latitude, longitude, r)) {
         out.add(l);
       }
     }

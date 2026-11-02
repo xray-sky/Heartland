@@ -4,6 +4,7 @@ package edu.uw.heartland;
 
 import edu.uw.Heartland;
 import edu.uw.heartland.AuthException;
+import edu.uw.heartland.GameplayException;
 import edu.uw.heartland.Location;
 import edu.uw.heartland.Session;
 import edu.uw.heartland.db.DuplicateRecordException;
@@ -14,6 +15,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -283,6 +286,119 @@ public class User {
     return searching;
   }
 
+  /**
+   * Location ID of the user's most recent search.
+   */
+
+  public Integer locationId() {
+    return locationId;
+  }
+
+  /**
+   * User's search start time.
+   *
+   * @return true if the user is currently attempting a location search; otherwise false.
+   */
+
+  public Timestamp startTime() {
+    return searchStartTime;
+  }
+
+  /**
+   * User's completed searches.
+   *
+   * @return list of Search objects.
+   * @throws NoRecordException if there is no search recorded for this user/location pair.
+   *     Should never be possible.
+   * @throws SQLException on database fault.
+   */
+
+  public List<Search> trophies() throws NoRecordException, SQLException {
+    return Search.trophies(id);
+  }
+
+  /**
+   * User's completed searches.
+   *
+   * @return list of location ids.
+   * @throws SQLException on database fault.
+   */
+
+  public List<Integer> trophyLocations() throws SQLException {
+    return Search.trophyLocations(id);
+  }
+
+  /**
+   * Start playing Heartland. Updates game state to record the location the user
+   * intends to find, and starts a completion timer.
+   *
+   * @param loc the Location the user intends to find.
+   * @throws GameplayException in the event the user attempts to search a location
+   *     that they have previously found.
+   * @throws SQLException on database fault.
+   */
+
+  public void startPlaying(final Location loc)
+      throws GameplayException, SQLException {
+    try {
+      // look for an existing search, previously started
+      Search s = new Search(id, loc.getId());
+      if (s.completed()) {
+        throw new GameplayException("can't re-start completed search at location " + locationId);
+      }
+      // re-start previously abandoned search
+      searchStartTime = s.again();
+    } catch (NoRecordException e) {
+      // is brand new attempt - insert a new search record
+      searchStartTime = Search.create(id, loc.getId());
+    }
+
+    searching = true;
+    locationId = loc.getId();
+    update();
+  }
+
+  /**
+   * Stop playing Heartland. Updates game state to either pause an uncompleted search
+   * or complete scoring for a successful search.
+   *
+   * @throws GameplayException in the event the user record somehow has the user
+   *     seaching for a location that doesn't exist. This should never happen. The
+   *     faulty game state is reset before throwing.
+   * @throws SQLException on database fault.
+   */
+
+  public void stopPlaying()
+      throws GameplayException, SQLException {
+    if (!searching) {
+      logger.debug("User {} is not searching - no search to stop.", name);
+      return;
+    }
+
+    // Find their current search. If it's completed, then we just need
+    // to update ourselves to not-searching state.
+    //
+    // If it is _not_ completed, abandon it.
+
+    try {
+      Search s = new Search(id, locationId);
+      if (!s.completed()) {
+        s.abandon();
+      }
+    } catch (NoRecordException e) {
+      // this would be an odd thing to happen. but clear the bad user state.
+      logger.warn("no record abandoning user {}'s search for {}?: {} {}",
+          name, locationId, e.getMessage(), e);
+      searching = false;
+      update();
+      throw new GameplayException(
+          "User " + name + " can't stop search at non-existent location " + locationId);
+    }
+
+    searching = false;
+    update();
+  }
+
   private static BCryptPasswordEncoder bcrypt() {
     return new BCryptPasswordEncoder(); // default 10
   }
@@ -291,4 +407,29 @@ public class User {
     return Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8();
   }
 
+  // persist current object state to database
+
+  private void update() throws SQLException {
+    Connection dbcon = Heartland.config().db().connect();
+    String userUpdate = "UPDATE Users SET name = ?, hash_algo = ?, pw_hash = ?, "
+        + "loc_id = ?, start_time = ?, is_searching = ?, mod_flag = ? WHERE id = ?";
+
+    try {
+      PreparedStatement ps = dbcon.prepareStatement(userUpdate);
+      ps.setString(1, name);
+      ps.setString(2, hashAlgo);
+      ps.setString(3, passwordHash);
+      ps.setInt(4, locationId);
+      ps.setTimestamp(5, searchStartTime);
+      ps.setBoolean(6, searching);
+      ps.setBoolean(7, moderated);
+      ps.setInt(8, id);
+
+      if (ps.executeUpdate() < 1) {
+        throw new SQLException("Failed to update uid " + id);
+      }
+    } finally {
+      dbcon.close();
+    }
+  }
 }

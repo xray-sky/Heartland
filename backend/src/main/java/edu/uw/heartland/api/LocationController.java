@@ -16,6 +16,7 @@ import io.javalin.util.FileUtil;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,19 +28,22 @@ import org.slf4j.LoggerFactory;
  * Container class for API routes - Location API.
  */
 
-public final class LocationApi {
-  private static final Logger logger = LoggerFactory.getLogger(LocationApi.class);
+public final class LocationController {
+  private static final Logger logger = LoggerFactory.getLogger(LocationController.class);
 
   // this class is not instantiable
-  private LocationApi() {}
+  private LocationController() {}
 
   /**
    * /nearby route handler.
    *
+   * <p>TODO: Filter out any nearby Locations the user has already found?
+   *
    * @param ctx associated Context object
    * @throws AuthException on any kind of authentication failure.
    *     No such user, wrong password, locked account, failure to insert session, etc.
-   * @throws NoRecordException if there is no user with this id.
+   * @throws NoRecordException if our session id is orphaned (has no associated user).
+   *     Should never happen.
    * @throws SQLException on database fault.
    */
 
@@ -51,17 +55,27 @@ public final class LocationApi {
     request = JsonUtil.parseJson(ctx.body());
 
     User u = new User(Session.validate(request.get("session_id")));
-    Double latitude = new Double(request.get("latitude"));
-    Double longitude = new Double(request.get("longitude"));
-    Double radius = new Double(request.get("radius"));
+    Double latitude = Double.parseDouble(request.get("latitude"));
+    Double longitude = Double.parseDouble(request.get("longitude"));
+    Double radius = Double.parseDouble(request.get("radius"));
 
     logger.debug("searching nearby within {}m, at {} / {}", radius, latitude, longitude);
     List<Location> nearby =
         Location.nearby(latitude.doubleValue(), longitude.doubleValue(), radius.doubleValue());
 
+    List<Integer> found = u.trophyLocations();
+    List<Integer> foundNearby = new ArrayList<>();
+    for (Location l : nearby) {
+      if (found.contains(l.getId())) {
+        foundNearby.add(l.getId());
+      }
+    }
+
     Map<String, Object> reply = new HashMap<>();
     reply.put("count", nearby.size());
     reply.put("locations", nearby);
+    reply.put("completed_count", foundNearby.size());
+    reply.put("completed", foundNearby);
 
     ctx.result(JsonUtil.makeJson(reply)).status(HttpStatus.OK);
   }
@@ -105,6 +119,31 @@ public final class LocationApi {
         u.id(), uri, u.moderated());
 
     ctx.result("{}").status(HttpStatus.OK);
+  }
+
+  /**
+   * /location route handler.
+   *
+   * @param ctx associated Context object
+   * @throws AuthException on any kind of authentication failure.
+   *     No such user, wrong password, locked account, failure to insert session, etc.
+   * @throws NoRecordException if there is no matching location_id, or if our session
+   *     id is orphaned (has no associated user - should never happen).
+   * @throws SQLException on database fault.
+   */
+
+  public static void location(Context ctx)
+      throws AuthException, NoRecordException, SQLException {
+    ctx.res().setHeader("Content-Type", "application/json");
+
+    Map<String, String> request = new HashMap<>();
+    request = JsonUtil.parseJson(ctx.body());
+
+    User u = new User(Session.validate(request.get("session_id")));
+    request = JsonUtil.parseJson(ctx.body());
+    Location l = new Location(Integer.parseInt(request.get("location_id")));
+
+    ctx.result(JsonUtil.makeJson(l)).status(HttpStatus.OK);
   }
 
   // photo upload experimental endpoint
