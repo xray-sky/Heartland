@@ -6,9 +6,10 @@ export const colors = {
   line: '#E0D4C9',
   muted: '#8F7575',
   white: '#FFFFFF',
-  // 8-digit hex: alpha 0x1A ≈ 10%, 0x24 ≈ 14%, 0x0F ≈ 6%
+  // 8-digit hex: alpha 0x1A ≈ 10%, 0x24 ≈ 14%, 0x12 ≈ 7%, 0x0F ≈ 6%
   maroonTint: '#9E45541A',
   shadow: '#54212B24',
+  shadowLight: '#54212B12',
   shadowSoft: '#54212B0F',
 } as const;
 
@@ -18,6 +19,7 @@ export const fonts = {
 
 export const fontSizes = {
   title: 28,
+  postcardTitle: 20,
   section: 17,
   cardTitle: 16,
   body: 15,
@@ -30,6 +32,7 @@ export const fontSizes = {
 } as const;
 
 export const fontWeights = {
+  medium: '500',
   semibold: '600',
 } as const;
 
@@ -42,7 +45,9 @@ export const spacing = {
 } as const;
 
 export const radii = {
+  hairline: 2,
   xs: 4,
+  postcard: 6,
   sm: 8,
   md: 12,
   lg: 16,
@@ -70,6 +75,19 @@ export const shadows = {
     blurRadius: 10,
     color: colors.shadow,
   },
+  // Full-size postcards on Nearby Hunts.
+  card: {
+    offsetX: 0,
+    offsetY: 10,
+    blurRadius: 24,
+    color: colors.shadow,
+  },
+  cardBack: {
+    offsetX: 0,
+    offsetY: 4,
+    blurRadius: 12,
+    color: colors.shadowLight,
+  },
 } as const;
 
 export const tabBar = {
@@ -89,6 +107,7 @@ export const pill = {
 export const button = {
   paddingX: 20,
   paddingY: 10,
+  paddingYLarge: 14,
 } as const;
 
 // Discover map placeholder. Image/circle sizes and offsets come from the Figma frame.
@@ -129,4 +148,40 @@ export const huntsNearbyCard = {
   infoGap: 4,
   // Extra space between the "Closest" line and the button.
   buttonGap: 8,
+} as const;
+
+// Full postcard (Nearby Hunts).
+export const postcard = {
+  width: 310,
+  padding: 12,
+  paddingBottom: 16,
+  gap: 12,
+  infoGap: 4,
+  photoHeight: 290,
+} as const;
+
+// Nearby Hunts stack: top card first, the others cascade 10pt lower each.
+export const huntStack = {
+  maxHeight: 500,
+  cards: [
+    { top: 6, rotation: 0 },
+    { top: 16, rotation: 1.5 },
+    { top: 26, rotation: -1.5 },
+  ],
+  // Room left under the lowest card (Figma: 500 - 26 - 433).
+  bottomRoom: 41,
+  // Swipe further than this (pt) to skip; the card then flies this far off.
+  swipeThreshold: 100,
+  flyOutDistance: 500,
+  // Degrees of tilt per pt dragged.
+  swipeTilt: 1 / 20,
+  flyOutMs: 200,
+  // Cards moving up a slot, and a new back card fading in.
+  moveMs: 220,
+} as const;
+
+export const nearbyHunts = {
+  skipWidth: 110,
+  actionsGap: 12,
+  counterDot: 4,
 } as const;

@@ -26,46 +26,47 @@ export type NearbyResponse = {
 // Search radius the Discover map is drawn for.
 export const MOCK_SEARCH_RADIUS_MILES = 5;
 
+// Every hunt is distinct and has its own photo. One (West Point Light) is already completed.
 export const mockNearbyResponse: NearbyResponse = {
   count: 4,
   locations: [
     {
-      id: 12,
-      name: 'Light House',
-      photoUri: 'mock/hunt-lighthouse.jpg',
-      hearts: 9,
-      submitter: 'alice',
-      distanceMiles: 2.4,
-      radiusMiles: 0.25,
+      id: 31,
+      name: 'Down under',
+      photoUri: 'mock/hunt-bridge.jpg',
+      hearts: 128,
+      submitter: 'maya_r',
+      distanceMiles: 1.2,
     },
     {
-      id: 17,
-      name: 'Old oak',
-      photoUri: 'mock/hunt-mural.png',
-      hearts: 3,
-      submitter: 'bob',
-      distanceMiles: 3.1,
+      id: 34,
+      name: 'Lighthouse (Discovery Park)',
+      photoUri: 'mock/hunt-lighthouse-park.png',
+      hearts: 354,
+      submitter: 'roka_n',
+      distanceMiles: 4.2,
+      radiusMiles: 0.25,
     },
     {
       id: 21,
       name: 'Hidden mural',
       photoUri: 'mock/hunt-mural.png',
-      hearts: 5,
+      hearts: 42,
       submitter: 'carmen',
-      distanceMiles: 1.2,
+      distanceMiles: 0.9,
       radiusMiles: 0.1,
     },
     {
-      id: 25,
-      name: '',
+      id: 12,
+      name: 'West Point Light',
       photoUri: 'mock/hunt-lighthouse.jpg',
-      hearts: 0,
-      submitter: 'dev',
-      distanceMiles: 0.6,
+      hearts: 9,
+      submitter: 'alice',
+      distanceMiles: 2.4,
     },
   ],
   completed_count: 1,
-  completed: [25],
+  completed: [12],
 };
 
 // The server doesn't filter out hunts the user has already completed yet, so do it here.

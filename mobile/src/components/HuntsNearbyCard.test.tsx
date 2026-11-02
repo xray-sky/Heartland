@@ -11,7 +11,7 @@ describe('HuntsNearbyCard', () => {
     await render(<HuntsNearbyCard hunts={hunts} onOpen={jest.fn()} />);
 
     expect(screen.getByText('3 hunts nearby')).toBeOnTheScreen();
-    expect(screen.getByText('Closest: Hidden mural, 1.2 mi')).toBeOnTheScreen();
+    expect(screen.getByText('Closest: Hidden mural, 0.9 mi')).toBeOnTheScreen();
   });
 
   it('leaves out the distance when no hunt has one', async () => {
