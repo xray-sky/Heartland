@@ -1,30 +1,75 @@
-import { useLocalSearchParams } from 'expo-router';
-import { StyleSheet, Text } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Alert, StyleSheet, View } from 'react-native';
 
-import { BackButton } from '@/components/BackButton';
+import { Button } from '@/components/Button';
+import { HuntNotFound } from '@/components/HuntNotFound';
+import { HuntThumb } from '@/components/HuntThumb';
+import { MapPlaceholder } from '@/components/MapPlaceholder';
 import { Screen } from '@/components/Screen';
 import { ScreenTitle } from '@/components/ScreenTitle';
-import { colors, fontSizes, spacing } from '@/constants/theme';
-import { huntDisplayName, mockNearbyResponse } from '@/data/mockHunts';
+import { activeHunt, nearbyHunts, spacing } from '@/constants/theme';
+import { findHunt } from '@/data/mockHunts';
 
-// Active Hunt. Placeholder until the hunt screen is built.
+function backToDiscover() {
+  router.dismissTo('/');
+}
+
+function confirmAbandon() {
+  Alert.alert('Abandon this hunt?', undefined, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Abandon', style: 'destructive', onPress: backToDiscover },
+  ]);
+}
+
 export default function ActiveHuntScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const hunt = mockNearbyResponse.locations.find((h) => String(h.id) === id);
+  const hunt = findHunt(id);
+
+  if (hunt == null) {
+    return (
+      <Screen>
+        <ScreenTitle title="Active Hunt" />
+        <HuntNotFound onBack={backToDiscover} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen>
-      <BackButton />
       <ScreenTitle title="Active Hunt" />
-      <Text style={styles.name}>{hunt != null ? huntDisplayName(hunt) : 'Hunt not found'}</Text>
+      <MapPlaceholder view="hunt" style={styles.map}>
+        <HuntThumb hunt={hunt} style={styles.thumb} />
+        <View style={styles.actions}>
+          <Button label="Abandon Hunt" variant="secondary" size="large" onPress={confirmAbandon} style={styles.action} />
+          <Button
+            label="Found it!"
+            size="large"
+            onPress={() => router.push(`/hunts/${hunt.id}/found`)}
+            style={styles.action}
+          />
+        </View>
+      </MapPlaceholder>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  name: {
-    marginTop: spacing.sm,
-    fontSize: fontSizes.body,
-    color: colors.maroonDark,
+  map: {
+    marginTop: spacing.md,
+  },
+  thumb: {
+    position: 'absolute',
+    ...activeHunt.cardInset,
+  },
+  actions: {
+    position: 'absolute',
+    left: activeHunt.actionsInset.side,
+    right: activeHunt.actionsInset.side,
+    bottom: activeHunt.actionsInset.bottom,
+    flexDirection: 'row',
+    gap: nearbyHunts.actionsGap,
+  },
+  action: {
+    flex: 1,
   },
 });

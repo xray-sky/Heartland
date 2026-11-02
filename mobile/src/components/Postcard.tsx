@@ -6,24 +6,37 @@ import { huntPhoto } from '@/lib/huntPhoto';
 
 type Props = {
   hunt: Hunt;
+  // Small label above the name.
+  label?: string;
+  // Footer text on the left. Defaults to the distance, when known.
+  detail?: string;
   style?: StyleProp<ViewStyle>;
+  testID?: string;
 };
 
 // Full-size hunt postcard. Give it a fixed height and the photo shrinks to fit.
-export function Postcard({ hunt, style }: Props) {
+export function Postcard({ hunt, label = 'Explore', detail, style, testID }: Props) {
+  const name = huntDisplayName(hunt);
+  const footerLeft = detail ?? (hunt.distanceMiles != null ? `${hunt.distanceMiles} mi away` : undefined);
+
   return (
-    <View style={[styles.card, style]}>
-      <Image source={huntPhoto(hunt.photoUri)} resizeMode="cover" style={styles.photo} />
+    <View style={[styles.card, style]} testID={testID}>
+      <Image
+        source={huntPhoto(hunt.photoUri)}
+        accessibilityLabel={`Photo of ${name}`}
+        resizeMode="cover"
+        style={styles.photo}
+      />
       <View style={styles.info}>
-        <Text style={styles.label}>Explore</Text>
+        <Text style={styles.label}>{label}</Text>
         <Text style={styles.name} numberOfLines={1}>
-          {huntDisplayName(hunt)}
+          {name}
         </Text>
         <Text style={styles.submitter}>by {hunt.submitter}</Text>
       </View>
       <View style={styles.divider} />
       <View style={styles.footer}>
-        {hunt.distanceMiles != null && <Text style={styles.distance}>{hunt.distanceMiles} mi away</Text>}
+        {footerLeft != null && <Text style={styles.detail}>{footerLeft}</Text>}
         <Text style={styles.likes}>{hunt.hearts} likes</Text>
       </View>
     </View>
@@ -77,7 +90,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  distance: {
+  detail: {
     fontSize: fontSizes.small,
     fontWeight: fontWeights.medium,
     color: colors.maroonDark,

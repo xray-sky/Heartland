@@ -34,6 +34,7 @@ export const fontSizes = {
 export const fontWeights = {
   medium: '500',
   semibold: '600',
+  bold: '700',
 } as const;
 
 export const spacing = {
@@ -110,16 +111,32 @@ export const button = {
   paddingYLarge: 14,
 } as const;
 
-// Discover map placeholder. Image/circle sizes and offsets come from the Figma frame.
+// Map placeholder. Image/circle sizes and offsets come from the Figma frames.
 export const mapPlaceholder = {
-  maxHeight: 396,
-  image: { width: 578, height: 535, left: -142, top: -5 },
-  radiusCircle: { width: 323, height: 317 },
   youDot: 18,
-  // "You are here" label sits this far below the map centre.
+  // "You are here" label sits this far below the dot's centre.
   youLabelOffset: 17,
   // Bottom of the radius label sits this far above the bottom of the circle.
   radiusLabelInset: 21,
+  views: {
+    // Discover: search radius centred on you.
+    search: {
+      maxHeight: 396,
+      image: { width: 578, height: 535, left: -142, top: -5 },
+      circle: { width: 323, height: 317 },
+      // You, relative to the map centre; the circle, relative to you.
+      youOffset: { x: 0, y: 0 },
+      circleOffset: { x: 0, y: 0 },
+    },
+    // Active Hunt: zoomed in, with the hunt's area just off your position.
+    hunt: {
+      maxHeight: 635,
+      image: { width: 1305, height: 1207, left: -667, top: -137 },
+      circle: { width: 251, height: 245 },
+      youOffset: { x: 4, y: -20 },
+      circleOffset: { x: 17.5, y: 15.5 },
+    },
+  },
 } as const;
 
 export const miniPostcard = {
@@ -184,4 +201,12 @@ export const nearbyHunts = {
   skipWidth: 110,
   actionsGap: 12,
   counterDot: 4,
+} as const;
+
+// Active Hunt: hunt card in the map's top-left corner, actions along its bottom edge.
+export const activeHunt = {
+  cardInset: { left: 8, top: 7 },
+  cardWidth: 118,
+  cardPhoto: { width: 92, height: 95 },
+  actionsInset: { side: 17, bottom: 12 },
 } as const;

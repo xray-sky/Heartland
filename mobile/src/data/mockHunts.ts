@@ -78,3 +78,8 @@ export function getVisibleHunts(response: NearbyResponse): Hunt[] {
 export function huntDisplayName(hunt: Hunt): string {
   return hunt.name.trim() === '' ? 'Untitled spot' : hunt.name;
 }
+
+// Looks a hunt up by the id from a route param. Completed hunts are included.
+export function findHunt(id: string | undefined): Hunt | undefined {
+  return mockNearbyResponse.locations.find((hunt) => String(hunt.id) === id);
+}
