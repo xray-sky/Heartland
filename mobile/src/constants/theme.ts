@@ -11,16 +11,34 @@ export const colors = {
   shadow: '#54212B24',
 } as const;
 
+export const fonts = {
+  heading: 'YoungSerif_400Regular',
+} as const;
+
+export const fontSizes = {
+  title: 28,
+  section: 17,
+  body: 15,
+  subtitle: 14,
+  small: 13,
+  tabLabel: 12,
+  caption: 11,
+} as const;
+
 export const spacing = {
   xs: 4,
   sm: 8,
-  md: 14,
+  md: 16,
   lg: 24,
+  xl: 32,
 } as const;
 
 export const radii = {
+  sm: 8,
+  md: 12,
+  lg: 16,
   tab: 22,
-  pill: 32,
+  pill: 999,
 } as const;
 
 export const shadows = {
@@ -36,7 +54,6 @@ export const tabBar = {
   height: 64,
   inset: spacing.lg,
   iconSize: 22,
-  labelSize: 11,
   strokeActive: 2.2,
   strokeInactive: 1.8,
 } as const;

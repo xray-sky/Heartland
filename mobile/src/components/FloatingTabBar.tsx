@@ -1,7 +1,7 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, radii, shadows, spacing, tabBar } from '@/constants/theme';
+import { colors, fontSizes, fonts, radii, shadows, spacing, tabBar } from '@/constants/theme';
 
 export function FloatingTabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
   return (
@@ -69,14 +69,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.maroonTint,
   },
   label: {
-    fontSize: tabBar.labelSize,
+    fontFamily: fonts.heading,
+    fontSize: fontSizes.tabLabel,
   },
   labelActive: {
     color: colors.maroon,
-    fontWeight: '600',
   },
   labelInactive: {
     color: colors.muted,
-    fontWeight: '500',
   },
 });

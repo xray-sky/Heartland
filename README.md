@@ -98,6 +98,12 @@ Scan the QR code with your phone's camera to open the app in Expo Go. If your ph
 - `src/components/`: shared UI
 - `src/constants/theme.ts`: colours and spacing from the Figma design
 
+### Design system
+- Colours, fonts, font sizes, spacing and radii all live in `mobile/src/constants/theme.ts`. Use those values; don't hard-code them.
+- Reuse the shared components in `mobile/src/components` (`Screen`, `ScreenTitle`, `FloatingTabBar`) instead of making new ones.
+- Young Serif is for titles, headings and tab bar labels; everything else uses the system font.
+- The [Figma file](https://www.figma.com/design/F6BcTQPuBOgP9sU0gRswJ3/Heartland-App) is the visual source of truth.
+
 ### Running and adding tests
 Tests use Jest (`jest-expo` preset) and React Native Testing Library.
 
