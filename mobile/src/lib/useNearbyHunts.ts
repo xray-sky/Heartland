@@ -6,7 +6,7 @@ import { ApiError } from '@/lib/api';
 import { getSession } from '@/lib/session';
 import { setNearbyResponse } from '@/data/mockHunts';
 
-export const NEARBY_RADIUS_METERS = 804.67;
+export const NEARBY_RADIUS_METERS = 1609.34;
 
 export function useNearbyHunts() {
   const [response, setResponse] = useState<NearbyResponse | null>(null);

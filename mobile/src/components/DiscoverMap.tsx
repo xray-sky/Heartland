@@ -7,9 +7,8 @@ import { colors, discoverMap, fontSizes, radii, spacing } from '@/constants/them
 
 // Map behaviour from Luca and Jason's maps work (main, 2abc241), moved out of the Discover screen.
 
-const RADIUS_METERS = 804.67; // 0.5 miles
+const RADIUS_METERS = 1609.34; // 1 mile
 const METERS_PER_DEGREE_LAT = 111320;
-const INITIAL_DELTA = 0.03;
 
 type Coords = { latitude: number; longitude: number };
 
@@ -18,7 +17,7 @@ type Props = {
 };
 
 // Asks for location permission, then shows a fixed (non-interactive) map of your position
-// with a dashed 0.5 mile search circle.
+// with a dashed 1 mile search circle.
 export function DiscoverMap({ style }: Props) {
   const mapRef = useRef<MapView>(null);
   const [coords, setCoords] = useState<Coords | null>(null);
@@ -39,7 +38,7 @@ export function DiscoverMap({ style }: Props) {
     })();
   }, []);
 
-  // Zoom the map so the 0.5 mile circle fits the view exactly
+  // Zoom the map so the radius circle fits the view exactly.
   const fitToRadius = () => {
     if (!coords) return;
     const dLat = RADIUS_METERS / METERS_PER_DEGREE_LAT;
@@ -60,6 +59,21 @@ export function DiscoverMap({ style }: Props) {
     );
   };
 
+  const radiusRegion = coords == null
+    ? null
+    : (() => {
+        const latitudeDelta = (RADIUS_METERS * 2.5) / METERS_PER_DEGREE_LAT;
+        const longitudeDelta =
+          (RADIUS_METERS * 2.5) /
+          (METERS_PER_DEGREE_LAT * Math.cos((coords.latitude * Math.PI) / 180));
+        return {
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+          latitudeDelta,
+          longitudeDelta,
+        };
+      })();
+
   return (
     <View style={[styles.container, style]}>
       {denied ? (
@@ -74,12 +88,13 @@ export function DiscoverMap({ style }: Props) {
         <MapView
           ref={mapRef}
           style={styles.map}
-          initialRegion={{
-            ...coords,
-            latitudeDelta: INITIAL_DELTA,
-            longitudeDelta: INITIAL_DELTA,
+          region={radiusRegion!}
+          onMapReady={() => {
+            fitToRadius();
+            if (radiusRegion != null) {
+              mapRef.current?.animateToRegion(radiusRegion, 0);
+            }
           }}
-          onMapReady={fitToRadius}
           showsUserLocation
           zoomEnabled={false}
           scrollEnabled={false}
