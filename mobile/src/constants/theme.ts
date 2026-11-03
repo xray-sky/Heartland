@@ -6,6 +6,10 @@ export const colors = {
   line: '#E0D4C9',
   muted: '#8F7575',
   white: '#FFFFFF',
+  inputBackground: '#FFFFFF14',
+  inputBorder: '#FFFFFF33',
+  placeholder: '#FFFFFF99',
+  divider: '#FFFFFF33',
   // 8-digit hex: alpha 0x1A ≈ 10%, 0x24 ≈ 14%
   maroonTint: '#9E45541A',
   shadow: '#54212B24',

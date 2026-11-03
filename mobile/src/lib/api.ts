@@ -1,0 +1,64 @@
+const API_BASE_URL = 'http://heartland-env.eba-2ajphcdc.us-east-2.elasticbeanstalk.com';
+
+export type Session = {
+  username: string;
+  sessionId: string;
+  expires: string;
+};
+
+type SessionResponse = {
+  session_id?: unknown;
+  expires?: unknown;
+};
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+async function authenticate(path: '/login' | '/join', username: string, password: string): Promise<Session> {
+  let response: Response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+  } catch {
+    throw new ApiError('Unable to connect to the Heartland server.', 0);
+  }
+
+  let body: SessionResponse & { message?: unknown } = {};
+  try {
+    body = (await response.json()) as SessionResponse & { message?: unknown };
+  } catch {
+    if (response.ok) {
+      throw new ApiError('The server returned an invalid response.', response.status);
+    }
+  }
+
+  if (!response.ok) {
+    const message = typeof body.message === 'string' ? body.message : 'Authentication failed.';
+    throw new ApiError(message, response.status);
+  }
+
+  if (typeof body.session_id !== 'string' || typeof body.expires !== 'string') {
+    throw new ApiError('The server returned an invalid session.', response.status);
+  }
+
+  return { username, sessionId: body.session_id, expires: body.expires };
+}
+
+export function login(username: string, password: string): Promise<Session> {
+  return authenticate('/login', username, password);
+}
+
+export function createAccount(username: string, password: string): Promise<Session> {
+  return authenticate('/join', username, password);
+}
