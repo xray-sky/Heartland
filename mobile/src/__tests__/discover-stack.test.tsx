@@ -24,7 +24,7 @@ async function renderAt(initialUrl: string) {
 
 async function openNearbyHunts() {
   await renderAt('/');
-  global.fetch = jest.fn(async (input: string | URL | Request) => {
+  globalThis.fetch = jest.fn(async (input: string | URL | Request) => {
     const url = String(input);
     const body = url.endsWith('/login')
       ? { session_id: 'test-session', expires: '2099-01-01T00:00:00Z' }
