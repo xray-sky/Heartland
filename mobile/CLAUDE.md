@@ -14,14 +14,15 @@ Pinned to Expo SDK 58 to match Expo Go. Don't upgrade without checking Expo Go s
 ## Tabs and screens (names match Figma exactly)
 Floating custom tab bar via the Tabs `tabBar` prop, with four tabs:
 | Tab label | Route file             | Screen title (Figma) |
-| Discover  | (tabs)/index.tsx       | Heartland (Home)     |
+| Discover  | (tabs)/(discover)/index.tsx | Heartland (Home) |
 | Post      | (tabs)/post.tsx        | Post A Spot          |
 | Ranks     | (tabs)/ranks.tsx       | Leaderboard          |
 | Me        | (tabs)/me.tsx          | (Username)           |
 Me is the player's profile: a "Your Spots" / "Your Finds" stamp book.
-Later, opened from Discover (not tabs; don't build yet):
-- hunts/index.tsx  → "Nearby Hunts" (postcard stack)
-- hunts/[id].tsx   → "Active Hunt"
+Discover has its own Stack ((tabs)/(discover)/_layout.tsx), so these keep the tab bar with Discover highlighted:
+- (discover)/hunts/index.tsx      → "Nearby Hunts" (postcard stack)
+- (discover)/hunts/[id].tsx       → "Active Hunt"
+- (discover)/hunts/[id]/found.tsx → "You found it!"
 Check the installed expo-router types in node_modules before writing navigation code.
 
 ## Vocabulary

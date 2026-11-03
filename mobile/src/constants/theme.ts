@@ -10,9 +10,13 @@ export const colors = {
   inputBorder: '#FFFFFF33',
   placeholder: '#FFFFFF99',
   divider: '#FFFFFF33',
-  // 8-digit hex: alpha 0x1A ≈ 10%, 0x24 ≈ 14%
+  // 8-digit hex: alpha 0x1A ≈ 10%, 0x24 ≈ 14%, 0x12 ≈ 7%, 0x0F ≈ 6%
   maroonTint: '#9E45541A',
   shadow: '#54212B24',
+  shadowLight: '#54212B12',
+  // Search-radius fill on the real map, 0x22 ≈ 13%.
+  maroonFill: '#9E455422',
+  shadowSoft: '#54212B0F',
 } as const;
 
 export const fonts = {
@@ -21,12 +25,23 @@ export const fonts = {
 
 export const fontSizes = {
   title: 28,
+  message: 16,
+  postcardTitle: 20,
   section: 17,
+  cardTitle: 16,
   body: 15,
   subtitle: 14,
   small: 13,
   tabLabel: 12,
+  meta: 12,
   caption: 11,
+  postcardCaption: 10,
+} as const;
+
+export const fontWeights = {
+  medium: '500',
+  semibold: '600',
+  bold: '700',
 } as const;
 
 export const spacing = {
@@ -38,9 +53,13 @@ export const spacing = {
 } as const;
 
 export const radii = {
+  hairline: 2,
+  xs: 4,
+  postcard: 6,
   sm: 8,
   md: 12,
   lg: 16,
+  xl: 20,
   tab: 22,
   pill: 999,
 } as const;
@@ -52,6 +71,31 @@ export const shadows = {
     blurRadius: 24,
     color: colors.shadow,
   },
+  postcard: {
+    offsetX: 0,
+    offsetY: 4,
+    blurRadius: 10,
+    color: colors.shadowSoft,
+  },
+  postcardFront: {
+    offsetX: 0,
+    offsetY: 4,
+    blurRadius: 10,
+    color: colors.shadow,
+  },
+  // Full-size postcards on Nearby Hunts.
+  card: {
+    offsetX: 0,
+    offsetY: 10,
+    blurRadius: 24,
+    color: colors.shadow,
+  },
+  cardBack: {
+    offsetX: 0,
+    offsetY: 4,
+    blurRadius: 12,
+    color: colors.shadowLight,
+  },
 } as const;
 
 export const tabBar = {
@@ -60,4 +104,125 @@ export const tabBar = {
   iconSize: 22,
   strokeActive: 2.2,
   strokeInactive: 1.8,
+} as const;
+
+// Small rounded label on the map ("You are here", "5 mi").
+export const pill = {
+  paddingX: 10,
+  paddingY: 5,
+} as const;
+
+export const button = {
+  paddingX: 20,
+  paddingY: 10,
+  paddingYLarge: 14,
+} as const;
+
+// Map placeholder. Image/circle sizes and offsets come from the Figma frames.
+export const mapPlaceholder = {
+  youDot: 18,
+  // "You are here" label sits this far below the dot's centre.
+  youLabelOffset: 17,
+  // Bottom of the radius label sits this far above the bottom of the circle.
+  radiusLabelInset: 21,
+  views: {
+    // Discover: search radius centred on you.
+    search: {
+      maxHeight: 396,
+      image: { width: 578, height: 535, left: -142, top: -5 },
+      circle: { width: 323, height: 317 },
+      // You, relative to the map centre; the circle, relative to you.
+      youOffset: { x: 0, y: 0 },
+      circleOffset: { x: 0, y: 0 },
+    },
+    // Active Hunt: zoomed in, with the hunt's area just off your position.
+    hunt: {
+      maxHeight: 635,
+      image: { width: 1305, height: 1207, left: -667, top: -137 },
+      circle: { width: 251, height: 245 },
+      youOffset: { x: 4, y: -20 },
+      circleOffset: { x: 17.5, y: 15.5 },
+    },
+  },
+} as const;
+
+export const miniPostcard = {
+  photoWidth: 96,
+  photoHeight: 74,
+  padding: 6,
+  paddingBottom: 8,
+  gap: 6,
+  // Rotated cards counter-rotate a larger photo so it stays level and fills the frame.
+  rotatedPhoto: { width: 220, height: 147 },
+} as const;
+
+// Fanned stack in the "Hunts nearby" card, front card first.
+export const postcardStack = {
+  width: 144,
+  cards: [
+    { left: 21, top: 13, rotation: 0 },
+    { left: 23.5, top: 2, rotation: -5 },
+    { left: 8, top: 29, rotation: 7 },
+  ],
+} as const;
+
+export const huntsNearbyCard = {
+  height: 156,
+  infoTop: 21,
+  infoGap: 4,
+  // Extra space between the "Closest" line and the button.
+  buttonGap: 8,
+} as const;
+
+// Full postcard (Nearby Hunts).
+export const postcard = {
+  width: 310,
+  padding: 12,
+  paddingBottom: 16,
+  gap: 12,
+  infoGap: 4,
+  photoHeight: 290,
+} as const;
+
+// Nearby Hunts stack: top card first, the others cascade 10pt lower each.
+export const huntStack = {
+  maxHeight: 500,
+  cards: [
+    { top: 6, rotation: 0 },
+    { top: 16, rotation: 1.5 },
+    { top: 26, rotation: -1.5 },
+  ],
+  // Room left under the lowest card (Figma: 500 - 26 - 433).
+  bottomRoom: 41,
+  // Swipe further than this (pt) to skip; the card then flies this far off.
+  swipeThreshold: 100,
+  flyOutDistance: 500,
+  // Degrees of tilt per pt dragged.
+  swipeTilt: 1 / 20,
+  flyOutMs: 200,
+  // Cards moving up a slot, and a new back card fading in.
+  moveMs: 220,
+} as const;
+
+export const nearbyHunts = {
+  skipWidth: 110,
+  actionsGap: 12,
+  counterDot: 4,
+} as const;
+
+// Active Hunt: hunt card in the map's top-left corner, actions along its bottom edge.
+export const activeHunt = {
+  cardInset: { left: 8, top: 7 },
+  cardWidth: 118,
+  cardPhoto: { width: 92, height: 95 },
+  actionsInset: { side: 17, bottom: 12 },
+} as const;
+
+// Discover's real map (react-native-maps).
+export const discoverMap = {
+  maxHeight: 396,
+  // Space around the search circle when the map zooms to fit it.
+  edgePadding: 40,
+  circleStrokeWidth: 2,
+  circleDash: [6, 6],
 } as const;
