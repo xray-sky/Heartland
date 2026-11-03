@@ -13,7 +13,7 @@ function icon(name: TabIconName): BottomTabNavigationOptions['tabBarIcon'] {
 export default function TabsLayout() {
   return (
     <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <FloatingTabBar {...props} />}>
-      <Tabs.Screen name="index" options={{ title: 'Discover', tabBarIcon: icon('discover') }} />
+      <Tabs.Screen name="(discover)" options={{ title: 'Discover', tabBarIcon: icon('discover') }} />
       <Tabs.Screen name="post" options={{ title: 'Post', tabBarIcon: icon('post') }} />
       <Tabs.Screen name="ranks" options={{ title: 'Ranks', tabBarIcon: icon('ranks') }} />
       <Tabs.Screen name="me" options={{ title: 'Me', tabBarIcon: icon('me') }} />

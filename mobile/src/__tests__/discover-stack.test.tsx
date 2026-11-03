@@ -1,0 +1,150 @@
+import { Stack } from 'expo-router';
+import { act, fireEvent, renderRouter, screen, waitFor, within, type RenderRouterResult } from 'expo-router/testing-library';
+import { Alert, type AlertButton } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+
+import { findHunt, huntDisplayName } from '@/data/mockHunts';
+import { huntPhoto } from '@/lib/huntPhoto';
+
+// Drives the real routes in src/app through the Discover tab's nested stack.
+// The root layout is swapped for a bare one because the real one waits on font loading.
+let router: RenderRouterResult;
+
+function TestRootLayout() {
+  return (
+    <GestureHandlerRootView>
+      <Stack screenOptions={{ headerShown: false }} />
+    </GestureHandlerRootView>
+  );
+}
+
+async function renderAt(initialUrl: string) {
+  router = await renderRouter({ appDir: 'src/app', overrides: { _layout: TestRootLayout } }, { initialUrl });
+}
+
+async function openNearbyHunts() {
+  await renderAt('/');
+  await fireEvent.press(await screen.findByRole('button', { name: 'Open hunts' }));
+  expect(await screen.findByText('Nearby Hunts')).toBeOnTheScreen();
+}
+
+// Discover → Nearby Hunts → Start the hunt on the top card (Down under, id 31).
+async function openActiveHunt() {
+  await openNearbyHunts();
+  await fireEvent.press(screen.getByRole('button', { name: 'Start the hunt' }));
+  expect(await screen.findByText('Active Hunt')).toBeOnTheScreen();
+  expect(router.getPathname()).toBe('/hunts/31');
+}
+
+function expectDiscoverTabSelected() {
+  expect(screen.getByRole('tab', { name: 'Discover' }).props.accessibilityState).toEqual({ selected: true });
+}
+
+describe('Discover stack', () => {
+  it('pushes Nearby Hunts inside the Discover tab', async () => {
+    await openNearbyHunts();
+
+    expect(router.getPathname()).toBe('/hunts');
+    expectDiscoverTabSelected();
+  });
+
+  it('returns to Discover from the back arrow', async () => {
+    await openNearbyHunts();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/'));
+    expectDiscoverTabSelected();
+  });
+
+  it('returns to Discover when the Discover tab is pressed', async () => {
+    await openNearbyHunts();
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Discover' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/'));
+    expectDiscoverTabSelected();
+  });
+
+  it('Skip brings the next card forward and loops round', async () => {
+    await openNearbyHunts();
+    expect(screen.getByText('1 of 3')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+    expect(screen.getByText('2 of 3')).toBeOnTheScreen();
+
+    for (let i = 0; i < 2; i++) {
+      await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+    }
+    expect(screen.getByText('1 of 3')).toBeOnTheScreen();
+  });
+
+  it('Start the hunt opens Active Hunt for the top card inside the Discover tab', async () => {
+    await openNearbyHunts();
+    await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Start the hunt' }));
+    expect(await screen.findByText('Active Hunt')).toBeOnTheScreen();
+    expect(router.getPathname()).toBe('/hunts/34');
+    expectDiscoverTabSelected();
+  });
+
+  it('Found it! opens the found screen, and Back to Discover returns to the root', async () => {
+    await openActiveHunt();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Found it!' }));
+    expect(await screen.findByText('You found it!')).toBeOnTheScreen();
+    expect(router.getPathname()).toBe('/hunts/31/found');
+    expectDiscoverTabSelected();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to Discover' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/'));
+  });
+
+  it('Abandon Hunt asks first; Cancel stays, Abandon returns to Discover', async () => {
+    const alert = jest.spyOn(Alert, 'alert');
+    await openActiveHunt();
+
+    // Presses the named button in the most recent confirmation.
+    const choose = async (text: string) => {
+      const buttons = alert.mock.lastCall?.[2] as AlertButton[];
+      await act(async () => buttons.find((b) => b.text === text)?.onPress?.());
+    };
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Abandon Hunt' }));
+    expect(alert).toHaveBeenLastCalledWith('Abandon this hunt?', undefined, expect.any(Array));
+    await choose('Cancel');
+    expect(router.getPathname()).toBe('/hunts/31');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Abandon Hunt' }));
+    await choose('Abandon');
+    await waitFor(() => expect(router.getPathname()).toBe('/'));
+    expectDiscoverTabSelected();
+    alert.mockRestore();
+  });
+
+  it('shows "Hunt not found" for an unknown id, with a way back to Discover', async () => {
+    await renderAt('/hunts/999');
+
+    expect(await screen.findByText('Hunt not found')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to Discover' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/'));
+  });
+
+  it('Found It reveals the postcard of the hunt that was started', async () => {
+    await openNearbyHunts();
+    // Start the second hunt, not the first, so a wrong lookup can't pass by accident.
+    await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Start the hunt' }));
+    expect(await screen.findByText('Active Hunt')).toBeOnTheScreen();
+    const started = findHunt(router.getPathname().split('/').pop())!;
+    expect(started.id).toBe(34);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Found it!' }));
+    const card = within(await screen.findByTestId('found-postcard'));
+    const name = huntDisplayName(started);
+
+    expect(card.getByText(name)).toBeOnTheScreen();
+    expect(card.getByText(`by ${started.submitter}`)).toBeOnTheScreen();
+    expect(card.getByText('Found!')).toBeOnTheScreen();
+    expect(card.getByLabelText(`Photo of ${name}`).props.source).toEqual(huntPhoto(started.photoUri));
+  });
+});
