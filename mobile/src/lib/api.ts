@@ -1,4 +1,4 @@
-const API_BASE_URL = 'http://heartland-env.eba-2ajphcdc.us-east-2.elasticbeanstalk.com';
+export const API_BASE_URL = 'http://heartland-env.eba-2ajphcdc.us-east-2.elasticbeanstalk.com';
 
 export type Session = {
   username: string;
@@ -61,4 +61,72 @@ export function login(username: string, password: string): Promise<Session> {
 
 export function createAccount(username: string, password: string): Promise<Session> {
   return authenticate('/join', username, password);
+}
+
+export type NearbyResponse = {
+  count: number;
+  locations: {
+    id: number;
+    name: string;
+    photoUri: string;
+    hearts: number;
+    submitter: string;
+    latitude?: number;
+    longitude?: number;
+    moderated?: boolean;
+  }[];
+  completed_count: number;
+  completed: number[];
+};
+
+export async function getNearby(
+  session: Session,
+  latitude: number,
+  longitude: number,
+  radius: number,
+): Promise<NearbyResponse> {
+  let response: Response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}/nearby`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        session_id: session.sessionId,
+        latitude,
+        longitude,
+        radius,
+      }),
+    });
+  } catch {
+    throw new ApiError('Unable to connect to the Heartland server.', 0);
+  }
+
+  let body: (NearbyResponse & { message?: unknown }) | null = null;
+  try {
+    body = (await response.json()) as NearbyResponse & { message?: unknown };
+  } catch {
+    if (response.ok) {
+      throw new ApiError('The server returned an invalid response.', response.status);
+    }
+  }
+
+  if (!response.ok) {
+    const message = typeof body?.message === 'string' ? body.message : 'Could not load nearby hunts.';
+    throw new ApiError(message, response.status);
+  }
+
+  if (
+    !body ||
+    typeof body.count !== 'number' ||
+    !Array.isArray(body.locations) ||
+    typeof body.completed_count !== 'number' ||
+    !Array.isArray(body.completed)
+  ) {
+    throw new ApiError('The server returned an invalid nearby-hunts response.', response.status);
+  }
+
+  console.log(body);
+
+  return body;
 }
