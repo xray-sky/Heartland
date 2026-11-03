@@ -9,12 +9,12 @@ import { DiscoverMap } from './DiscoverMap';
 const requestPermission = jest.mocked(Location.requestForegroundPermissionsAsync);
 
 describe('DiscoverMap', () => {
-  it('shows a dashed 0.5 mile circle around your position once location is granted', async () => {
+  it('shows a dashed 1 mile circle around your position once location is granted', async () => {
     await render(<DiscoverMap />);
 
     const circle = await screen.findByTestId('map-circle');
     expect(circle.props.center).toEqual({ latitude: 47.6553, longitude: -122.3035 });
-    expect(circle.props.radius).toBeCloseTo(804.67);
+    expect(circle.props.radius).toBeCloseTo(1609.34);
     expect(circle.props.strokeColor).toBe(colors.maroon);
     expect(circle.props.lineDashPattern).toEqual([6, 6]);
   });

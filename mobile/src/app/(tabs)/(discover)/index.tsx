@@ -6,10 +6,12 @@ import { HuntsNearbyCard } from '@/components/HuntsNearbyCard';
 import { Screen } from '@/components/Screen';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { colors, fontSizes, fonts, spacing } from '@/constants/theme';
-import { getVisibleHunts, mockNearbyResponse } from '@/data/mockHunts';
+import { getVisibleHunts } from '@/data/mockHunts';
+import { useNearbyHunts } from '@/lib/useNearbyHunts';
 
 export default function DiscoverScreen() {
-  const hunts = getVisibleHunts(mockNearbyResponse);
+  const { response, loading, error } = useNearbyHunts();
+  const hunts = response == null ? [] : getVisibleHunts(response);
 
   return (
     <Screen>
@@ -18,7 +20,13 @@ export default function DiscoverScreen() {
       <Text role="heading" style={styles.sectionHeading}>
         Hunts nearby
       </Text>
-      <HuntsNearbyCard hunts={hunts} onOpen={() => router.push('/hunts')} />
+      {loading ? (
+        <Text style={styles.status}>Finding hunts near you...</Text>
+      ) : error != null ? (
+        <Text style={styles.status}>{error}</Text>
+      ) : (
+        <HuntsNearbyCard hunts={hunts} onOpen={() => router.push('/hunts')} />
+      )}
     </Screen>
   );
 }
@@ -26,6 +34,11 @@ export default function DiscoverScreen() {
 const styles = StyleSheet.create({
   map: {
     marginTop: spacing.md,
+  },
+  status: {
+    marginTop: spacing.sm,
+    fontSize: fontSizes.body,
+    color: colors.muted,
   },
   sectionHeading: {
     marginTop: spacing.xl,

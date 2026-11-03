@@ -3,7 +3,7 @@ import { act, fireEvent, renderRouter, screen, waitFor, within, type RenderRoute
 import { Alert, type AlertButton } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { findHunt, huntDisplayName } from '@/data/mockHunts';
+import { findHunt, huntDisplayName, mockNearbyResponse } from '@/data/mockHunts';
 import { huntPhoto } from '@/lib/huntPhoto';
 
 // Drives the real routes in src/app through the Discover tab's nested stack.
@@ -24,6 +24,23 @@ async function renderAt(initialUrl: string) {
 
 async function openNearbyHunts() {
   await renderAt('/');
+  globalThis.fetch = jest.fn(async (input: string | URL | Request) => {
+    const url = String(input);
+    const body = url.endsWith('/login')
+      ? { session_id: 'test-session', expires: '2099-01-01T00:00:00Z' }
+      : mockNearbyResponse;
+
+    return {
+      ok: true,
+      status: 200,
+      json: async () => body,
+    } as Response;
+  }) as jest.MockedFunction<typeof fetch>;
+
+  await fireEvent.changeText(screen.getByLabelText('Username or email'), 'test-user');
+  await fireEvent.changeText(screen.getByLabelText('Password'), 'test-password');
+  await fireEvent.press(screen.getByRole('button', { name: 'Log in' }));
+  await screen.findByText('Hunts nearby');
   await fireEvent.press(await screen.findByRole('button', { name: 'Open hunts' }));
   expect(await screen.findByText('Nearby Hunts')).toBeOnTheScreen();
 }

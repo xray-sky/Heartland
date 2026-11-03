@@ -12,6 +12,7 @@ jest.mock('react-native-maps', () => {
 
   class MapView extends React.Component {
     fitToCoordinates = jest.fn();
+    animateToRegion = jest.fn();
     componentDidMount() {
       this.props.onMapReady?.();
     }
