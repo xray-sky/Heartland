@@ -31,15 +31,16 @@ public final class Config {
   private static final Integer DEFAULT_PHOTO_SIZE_LIMIT_MB = 15;
   private static final String DEFAULT_PHOTO_TMP_DIR = ".phototmp";
   private static final String DEFAULT_DBFILE = "Heartland.db";
-  private static final String RDS_DB_NAME = "heartland";
+  private static final String DEFAULT_RDS_DB_NAME = "heartland";
+  private Integer photoSz = DEFAULT_PHOTO_SIZE_LIMIT_MB;
+  private String photoTmp = DEFAULT_PHOTO_TMP_DIR;
   private Integer port = DEFAULT_PORT;
   private Integer dbPort = DEFAULT_DB_PORT;
+  private String dbUri = "jdbc:sqlite:" + DEFAULT_DBFILE;
+  private String awsRdsDbName = DEFAULT_RDS_DB_NAME;
   private String awsRdsHostname = "";
   private String awsS3Bucket = "";
   private String dbUser = "melonkuma";
-  private Integer photoSz = DEFAULT_PHOTO_SIZE_LIMIT_MB;
-  private String photoTmp = DEFAULT_PHOTO_TMP_DIR;
-  private String dbUri = "jdbc:sqlite:" + DEFAULT_DBFILE;
   private String cfile;
 
   /**
@@ -77,7 +78,11 @@ public final class Config {
       switch (p.getKey()) {
         case "AWS_RDS_HOSTNAME":
           awsRdsHostname = p.getValue();
-          logger.debug("using AWS RDS URI: {}", awsRdsHostname);
+          logger.debug("using AWS RDS host: {}", awsRdsHostname);
+          break;
+        case "AWS_RDS_DB_NAME":
+          awsRdsDbName = p.getValue();
+          logger.debug("using AWS RDS db name: {}", awsRdsDbName);
           break;
         case "AWS_S3_BUCKET":
           awsS3Bucket = p.getValue();
@@ -252,7 +257,7 @@ public final class Config {
   }
 
   private void initRemoteDb() {
-    dbUri = "jdbc:postgresql://" + awsRdsHostname + ":" + dbPort + "/" + RDS_DB_NAME;
+    dbUri = "jdbc:postgresql://" + awsRdsHostname + ":" + dbPort + "/" + awsRdsDbName;
     logger.debug("using remote PostgreSQL database: {}", dbUri);
   }
 
