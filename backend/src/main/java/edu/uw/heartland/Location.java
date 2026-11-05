@@ -181,6 +181,16 @@ public class Location {
   }
 
   /**
+   * Have a javadoc comment. We are only here to appease stylecheck.
+   * Quality is job 4 for the moment. Actual comments to come.
+   */
+
+  public void heart() throws SQLException {
+    hearts += 1;
+    update();
+  }
+
+  /**
    * Checks whether this location is within some radius of some GPS position.
    *
    * <p>TODO: BARELY ADEQUATE FOR BETA RELEASE ONLY (see notes below)
@@ -302,5 +312,27 @@ public class Location {
     corners[2] = latitude - displacement;
     corners[3] = longitude - displacement;
     return corners;
+  }
+
+  // persist current object state to database
+  // can't be used to change submitter, GPS position, or photo URI (we consider these invariant).
+
+  private void update() throws SQLException {
+    Connection dbcon = Heartland.config().db().connect();
+    String locUpdate = "UPDATE Locations SET name = ?, hearts = ?, mod_flag = ? WHERE id = ?";
+
+    try {
+      PreparedStatement ps = dbcon.prepareStatement(locUpdate);
+      ps.setString(1, name);
+      ps.setInt(2, hearts);
+      ps.setBoolean(3, moderated);
+      ps.setInt(4, id);
+
+      if (ps.executeUpdate() < 1) {
+        throw new SQLException("Failed to update location id " + id);
+      }
+    } finally {
+      dbcon.close();
+    }
   }
 }

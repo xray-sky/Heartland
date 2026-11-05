@@ -1,8 +1,10 @@
 package edu.uw.heartland.api;
 
 import edu.uw.heartland.AuthException;
+import edu.uw.heartland.GameplayException;
 import edu.uw.heartland.Location;
 import edu.uw.heartland.Photo;
+import edu.uw.heartland.Search;
 import edu.uw.heartland.Session;
 import edu.uw.heartland.User;
 import edu.uw.heartland.api.JsonUtil;
@@ -35,9 +37,65 @@ public final class LocationController {
   private LocationController() {}
 
   /**
-   * /nearby route handler.
+   * /heart route handler.
    *
-   * <p>TODO: Filter out any nearby Locations the user has already found?
+   * @param ctx associated Context object
+   * @throws AuthException on any kind of authentication failure.
+   *     No such user, wrong password, locked account, failure to insert session, etc.
+   * @throws GameplayException if the user hasn't completed the search for this location.
+   * @throws NoRecordException if our session id is orphaned (has no associated user).
+   *     or if the location doesn't exist. Should never happen.
+   * @throws SQLException on database fault.
+   */
+
+  public static void heart(Context ctx)
+      throws AuthException, GameplayException, NoRecordException, SQLException {
+    ctx.res().setHeader("Content-Type", "application/json");
+
+    Map<String, String> request = new HashMap<>();
+    request = JsonUtil.parseJson(ctx.body());
+
+    User u = new User(Session.validate(request.get("session_id")));
+    Location l = new Location(Integer.parseInt(request.get("location_id")));
+    Search s = new Search(u.id(), l.getId());
+
+    if (!s.completed()) {
+      throw new GameplayException("Must have completed the search to have heart.");
+    }
+
+    logger.debug("User {} likes location {}", u.name(), l.getId());
+    l.heart();
+
+    ctx.result("{}").status(HttpStatus.OK);
+  }
+
+  /**
+   * /location route handler.
+   *
+   * @param ctx associated Context object
+   * @throws AuthException on any kind of authentication failure.
+   *     No such user, wrong password, locked account, failure to insert session, etc.
+   * @throws NoRecordException if there is no matching location_id, or if our session
+   *     id is orphaned (has no associated user - should never happen).
+   * @throws SQLException on database fault.
+   */
+
+  public static void location(Context ctx)
+      throws AuthException, NoRecordException, SQLException {
+    ctx.res().setHeader("Content-Type", "application/json");
+
+    Map<String, String> request = new HashMap<>();
+    request = JsonUtil.parseJson(ctx.body());
+
+    User u = new User(Session.validate(request.get("session_id")));
+    request = JsonUtil.parseJson(ctx.body());
+    Location l = new Location(Integer.parseInt(request.get("location_id")));
+
+    ctx.result(JsonUtil.makeJson(l)).status(HttpStatus.OK);
+  }
+
+  /**
+   * /nearby route handler.
    *
    * @param ctx associated Context object
    * @throws AuthException on any kind of authentication failure.
@@ -119,31 +177,6 @@ public final class LocationController {
         u.id(), uri, u.moderated());
 
     ctx.result("{}").status(HttpStatus.OK);
-  }
-
-  /**
-   * /location route handler.
-   *
-   * @param ctx associated Context object
-   * @throws AuthException on any kind of authentication failure.
-   *     No such user, wrong password, locked account, failure to insert session, etc.
-   * @throws NoRecordException if there is no matching location_id, or if our session
-   *     id is orphaned (has no associated user - should never happen).
-   * @throws SQLException on database fault.
-   */
-
-  public static void location(Context ctx)
-      throws AuthException, NoRecordException, SQLException {
-    ctx.res().setHeader("Content-Type", "application/json");
-
-    Map<String, String> request = new HashMap<>();
-    request = JsonUtil.parseJson(ctx.body());
-
-    User u = new User(Session.validate(request.get("session_id")));
-    request = JsonUtil.parseJson(ctx.body());
-    Location l = new Location(Integer.parseInt(request.get("location_id")));
-
-    ctx.result(JsonUtil.makeJson(l)).status(HttpStatus.OK);
   }
 
   // photo upload experimental endpoint

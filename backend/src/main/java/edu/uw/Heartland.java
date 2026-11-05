@@ -106,6 +106,10 @@ public final class Heartland {
 
       // Heartland API
 
+      // TODO: test that requests rejected for size don't e.g. cause a busted
+      //       location insert, probably several potential error cases here for
+      //       multiple routes
+
       config.routes.post("/join", UserController::join);
       config.routes.post("/login", UserController::login);
 
@@ -113,6 +117,7 @@ public final class Heartland {
       config.routes.post("/begin", GameplayController::begin);
       config.routes.post("/verify", GameplayController::verify);
 
+      config.routes.post("/heart", LocationController::heart);
       config.routes.post("/location", LocationController::location);
       config.routes.post("/nearby", LocationController::nearby);
       config.routes.post("/submit", LocationController::submit);
