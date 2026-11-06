@@ -42,6 +42,17 @@ All methods may additionally return for unspecified error conditions:
 * **401 Unauthorized** `{ message: [string] }`
          <br>Authentication failure
 
+### /logout - user logout (removes user sessions)
+
+**POST**
+`{ session_id: [string] }`
+
+#### Returns
+
+* **200 OK** `{ }`
+* **401 Unauthorized** `{ message: [string] }`
+         <br>Authentication failure
+
 ## Gameplay Controller
 
 ### /abandon - end the current hunt

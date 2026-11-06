@@ -83,4 +83,26 @@ public final class UserController {
     ctx.result(JsonUtil.makeJson(reply)).status(HttpStatus.OK);
   }
 
+  /**
+   * /logout route handler.
+   *
+   * @param ctx associated Context object
+   * @throws AuthException on any kind of authentication failure.
+   *     No such user, wrong password, locked account, failure to insert session, etc.
+   * @throws NoRecordException if there is no user with this id (should never happen).
+   * @throws SQLException on database fault.
+   */
+
+  public static void logout(Context ctx)
+      throws AuthException, NoRecordException, SQLException {
+    Map<String, String> request = new HashMap<>();
+    ctx.res().setHeader("Content-Type", "application/json");
+
+    request = JsonUtil.parseJson(ctx.body());
+    User u = new User(Session.validate(request.get("session_id")));
+
+    Session.purge(u.id());
+    ctx.result("{}").status(HttpStatus.OK);
+  }
+
 }
