@@ -89,6 +89,29 @@ public class Session {
   }
 
   /**
+   * Removes all session records for a user (logout).
+   *
+   * @param uid User ID of authenticated user associated with this session.
+   * @throws SQLException on database fault.
+   */
+
+  public static void purge(final Integer uid)
+      throws SQLException {
+
+    Connection dbcon = Heartland.config().db().connect();
+    String sessionDelete = "DELETE FROM Sessions WHERE user_id = ?";
+    logger.info("Purging user {} sessions (logout)", uid);
+
+    try {
+      PreparedStatement ps = dbcon.prepareStatement(sessionDelete);
+      ps.setInt(1, uid);
+      ps.executeUpdate();
+    } finally {
+      dbcon.close();
+    }
+  }
+
+  /**
    * Construct a new Session object from session data in the database.
    *
    * <p><b>Warning:</b> Session IDs are assumed to be unique. If a duplicate
