@@ -156,7 +156,14 @@ public class Location {
    */
 
   public String getPhotoUri() {
-    return photoUri;
+    Config config = Heartland.config();
+    if (config.localObjStore()) {
+      return photoUri;
+    }
+
+    String key = photoUri.startsWith("./") ? photoUri.substring(2) : photoUri;
+    return "https://" + config.s3Bucket()
+        + ".s3.us-east-2.amazonaws.com/" + key;
   }
 
   /**
