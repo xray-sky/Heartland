@@ -136,8 +136,7 @@ public class Location {
   // these getters are getFoo() to appease the Jackson JSON serializer
 
   /**
-   * Have a javadoc comment. We are only here to appease stylecheck.
-   * Quality is job 4 for the moment. Actual comments to come.
+   * This location's numeric ID.
    */
 
   public Integer getId() {
@@ -145,8 +144,7 @@ public class Location {
   }
 
   /**
-   * Have a javadoc comment. We are only here to appease stylecheck.
-   * Quality is job 4 for the moment. Actual comments to come.
+   * Name of this location (non-unique).
    */
 
   public String getName() {
@@ -154,8 +152,7 @@ public class Location {
   }
 
   /**
-   * Have a javadoc comment. We are only here to appease stylecheck.
-   * Quality is job 4 for the moment. Actual comments to come.
+   * URI of this location's photo.
    */
 
   public String getPhotoUri() {
@@ -163,8 +160,7 @@ public class Location {
   }
 
   /**
-   * Have a javadoc comment. We are only here to appease stylecheck.
-   * Quality is job 4 for the moment. Actual comments to come.
+   * Number of times this location has been heart()ed.
    */
 
   public Integer getHearts() {
@@ -172,8 +168,7 @@ public class Location {
   }
 
   /**
-   * Have a javadoc comment. We are only here to appease stylecheck.
-   * Quality is job 4 for the moment. Actual comments to come.
+   * User ID of user who submitted this location.
    */
 
   public String getSubmitter() {
@@ -181,8 +176,9 @@ public class Location {
   }
 
   /**
-   * Have a javadoc comment. We are only here to appease stylecheck.
-   * Quality is job 4 for the moment. Actual comments to come.
+   * Add a heart to this location.
+   *
+   * @throws SQLException on database fault.
    */
 
   public void heart() throws SQLException {
