@@ -9,6 +9,8 @@ import { Screen } from '@/components/Screen';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { activeHunt, nearbyHunts, spacing } from '@/constants/theme';
 import { findHunt } from '@/data/mockHunts';
+import { ApiError, abandonHunt } from '@/lib/api';
+import { getSession } from '@/lib/session';
 
 function backToDiscover() {
   router.dismissTo('/');
@@ -17,8 +19,32 @@ function backToDiscover() {
 function confirmAbandon() {
   Alert.alert('Abandon this hunt?', undefined, [
     { text: 'Cancel', style: 'cancel' },
-    { text: 'Abandon', style: 'destructive', onPress: backToDiscover },
+    {
+      text: 'Abandon',
+      style: 'destructive',
+      onPress: () => {
+        void abandonActiveHunt();
+      },
+    },
   ]);
+}
+
+async function abandonActiveHunt() {
+  const session = getSession();
+  if (session == null) {
+    Alert.alert('Unable to abandon hunt', 'Sign in again to abandon this hunt.');
+    return;
+  }
+
+  try {
+    await abandonHunt(session);
+    backToDiscover();
+  } catch (caught) {
+    Alert.alert(
+      'Unable to abandon hunt',
+      caught instanceof ApiError ? caught.message : 'Could not abandon the hunt.',
+    );
+  }
 }
 
 export default function ActiveHuntScreen() {

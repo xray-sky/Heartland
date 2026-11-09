@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
@@ -11,6 +11,8 @@ import { StackCounter } from '@/components/StackCounter';
 import { colors, fontSizes, nearbyHunts, spacing } from '@/constants/theme';
 import { getVisibleHunts } from '@/data/mockHunts';
 import { useNearbyHunts } from '@/lib/useNearbyHunts';
+import { ApiError, beginHunt } from '@/lib/api';
+import { getSession } from '@/lib/session';
 
 export default function NearbyHuntsScreen() {
   const { response, loading, error } = useNearbyHunts();
@@ -20,6 +22,26 @@ export default function NearbyHuntsScreen() {
 
   // Skipped cards go to the back, so the stack loops.
   const skip = () => setTopIndex((index) => (index + 1) % hunts.length);
+
+  const startHunt = async () => {
+    if (top == null) return;
+
+    const session = getSession();
+    if (session == null) {
+      Alert.alert('Unable to start hunt', 'Sign in again to start this hunt.');
+      return;
+    }
+
+    try {
+      await beginHunt(session, top.id);
+      router.push(`/hunts/${top.id}`);
+    } catch (caught) {
+      Alert.alert(
+        'Unable to start hunt',
+        caught instanceof ApiError ? caught.message : 'Could not start the hunt.',
+      );
+    }
+  };
 
   return (
     <Screen>
@@ -40,7 +62,7 @@ export default function NearbyHuntsScreen() {
             <Button
               label="Start the hunt"
               size="large"
-              onPress={() => router.push(`/hunts/${top.id}`)}
+              onPress={() => void startHunt()}
               style={styles.start}
             />
           </View>
