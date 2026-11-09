@@ -1,6 +1,8 @@
 package edu.uw.heartland.api;
 
+import edu.uw.Heartland;
 import edu.uw.heartland.AuthException;
+import edu.uw.heartland.Config;
 import edu.uw.heartland.GameplayException;
 import edu.uw.heartland.Location;
 import edu.uw.heartland.Photo;
@@ -166,13 +168,12 @@ public final class LocationController {
     UploadedFile file = ctx.uploadedFile("bitmap");
     Photo jpeg = new Photo(file.content());
     // TODO: location quality checks - gps positioning error too large, missing gps
-    String upload = u.name() + "_" + Instant.now().getEpochSecond() + "_" + file.filename();
-    // TODO: make save() work with s3
-    jpeg.save("./photos/" + upload);
 
-    // insert location & photo uri
-    // TODO: make uri work with s3
+    String upload = u.name() + "_" + Instant.now().getEpochSecond() + "_" + file.filename();
+    Config config = Heartland.config();
     String uri = "./photos/" + upload;
+
+    jpeg.save(uri);
     Location.create(request.get("name"), jpeg.latitude(), jpeg.longitude(),
         u.id(), uri, u.moderated());
 
@@ -182,28 +183,29 @@ public final class LocationController {
   // photo upload experimental endpoint
   // no longer needed since I know how the pieces are supposed to fit together now
   // made private to disappear it
+  // commented out as it is no longer supported with the addition of S3 storage.
 
-  private static void ptest(Context ctx) throws ImagingException, IOException {
-    Map<String, String> request = new HashMap<>();
-    Map<String, Object> reply = new HashMap<>();
-    ctx.res().setHeader("Content-Type", "application/json");
-
-    String reqJson = ctx.formParam("body");
-    request = JsonUtil.parseJson(reqJson);
-
-    UploadedFile file = ctx.uploadedFile("bitmap");
-    try {
-      Photo jpeg = new Photo(file.content());
-      String upload = "./photos/ptest_" + Instant.now().getEpochSecond() + "_" + file.filename();
-      jpeg.save(upload);
-
-      reply.put("lat", jpeg.latitude());
-      reply.put("long", jpeg.longitude());
-    } catch (NoRecordException e) {
-      logger.error("Uploaded photo contains no location information.");
-    }
-
-    ctx.result(JsonUtil.makeJson(reply)).status(HttpStatus.OK);
-  }
+  /* private static void ptest(Context ctx) throws ImagingException, IOException {
+   * Map<String, String> request = new HashMap<>();
+   * Map<String, Object> reply = new HashMap<>();
+   * ctx.res().setHeader("Content-Type", "application/json");
+   *
+   * String reqJson = ctx.formParam("body");
+   * request = JsonUtil.parseJson(reqJson);
+   *
+   * UploadedFile file = ctx.uploadedFile("bitmap");
+   * try {
+   * Photo jpeg = new Photo(file.content());
+   * String upload = "./photos/ptest_" + Instant.now().getEpochSecond() + "_" + file.filename();
+   * jpeg.save(upload);
+   *
+   * reply.put("lat", jpeg.latitude());
+   * reply.put("long", jpeg.longitude());
+   * } catch (NoRecordException e) {
+   * logger.error("Uploaded photo contains no location information.");
+   * }
+   *
+   * ctx.result(JsonUtil.makeJson(reply)).status(HttpStatus.OK);
+   * } */
 
 }
