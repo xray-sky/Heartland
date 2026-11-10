@@ -130,3 +130,139 @@ export async function getNearby(
 
   return body;
 }
+
+export type LeaderboardEntry = {
+  key: string;
+  value: number;
+};
+
+export type LeaderboardBoard = 'Most Hearted Locations' | 'Most Successful Hunters';
+
+type LeaderboardResponse = {
+  leaders?: unknown;
+};
+
+export async function getLeaderboard(
+  session: Session,
+  boardName: LeaderboardBoard,
+  limit = 10,
+): Promise<LeaderboardEntry[]> {
+  let response: Response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}/leaderboard`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        session_id: session.sessionId,
+        board_name: boardName,
+        limit: String(limit),
+      }),
+    });
+  } catch {
+    throw new ApiError('Unable to connect to the Heartland server.', 0);
+  }
+
+  let body: (LeaderboardResponse & { message?: unknown }) | null = null;
+  try {
+    body = (await response.json()) as LeaderboardResponse & { message?: unknown };
+  } catch {
+    if (response.ok) {
+      throw new ApiError('The server returned an invalid response.', response.status);
+    }
+  }
+
+  if (!response.ok) {
+    const message = typeof body?.message === 'string' ? body.message : 'Could not load the leaderboard.';
+    throw new ApiError(message, response.status);
+  }
+
+  if (!body || body.leaders == null) {
+    throw new ApiError('The server returned an invalid leaderboard response.', response.status);
+  }
+
+  if (
+    typeof body.leaders === 'object' &&
+    !Array.isArray(body.leaders) &&
+    body.leaders !== null
+  ) {
+    const leaders = Object.entries(body.leaders).map(([key, rawValue]) => {
+      const value = typeof rawValue === 'number' ? rawValue : Number(rawValue);
+      return { key, value };
+    });
+    if (leaders.every((leader) => Number.isFinite(leader.value))) {
+      return leaders;
+    }
+  }
+
+  if (!Array.isArray(body.leaders)) {
+    throw new ApiError(
+      `The server returned an invalid leaderboard response: ${JSON.stringify(body)}`,
+      response.status,
+    );
+  }
+
+  const leaders: LeaderboardEntry[] = [];
+  for (const rawLeader of body.leaders) {
+    if (typeof rawLeader === 'object' && rawLeader !== null && !Array.isArray(rawLeader)) {
+      const record = rawLeader as Record<string, unknown>;
+      const name = typeof record.key === 'string' ? record.key : typeof record.name === 'string' ? record.name : null;
+      const rawValue = record.value ?? record.rank ?? record.total_hearts ?? record.total_found;
+      const value =
+        typeof rawValue === 'number' ? rawValue : typeof rawValue === 'string' ? Number(rawValue) : Number.NaN;
+
+      if (name != null && Number.isFinite(value)) {
+        leaders.push({ key: name, value });
+        continue;
+      }
+
+      const entries = Object.entries(record);
+      if (entries.length === 1 && typeof entries[0][1] === 'number' && Number.isFinite(entries[0][1])) {
+        leaders.push({ key: entries[0][0], value: entries[0][1] });
+        continue;
+      }
+      const stringEntry = entries.find(([, entryValue]) => typeof entryValue === 'string');
+      const numberEntry = entries.find(([, entryValue]) => {
+        const number = typeof entryValue === 'number' ? entryValue : Number(entryValue);
+        return Number.isFinite(number);
+      });
+      if (stringEntry != null && numberEntry != null) {
+        const number = typeof numberEntry[1] === 'number' ? numberEntry[1] : Number(numberEntry[1]);
+        leaders.push({ key: String(stringEntry[1]), value: number });
+        continue;
+      }
+    }
+
+    if (
+      typeof rawLeader === 'object' &&
+      rawLeader !== null &&
+      !Array.isArray(rawLeader) &&
+      'key' in rawLeader &&
+      'value' in rawLeader &&
+      typeof rawLeader.key === 'string' &&
+      typeof rawLeader.value === 'number' &&
+      Number.isFinite(rawLeader.value)
+    ) {
+      leaders.push({ key: rawLeader.key, value: rawLeader.value });
+      continue;
+    }
+
+    if (
+      Array.isArray(rawLeader) &&
+      rawLeader.length === 2 &&
+      typeof rawLeader[0] === 'string' &&
+      typeof rawLeader[1] === 'number' &&
+      Number.isFinite(rawLeader[1])
+    ) {
+      leaders.push({ key: rawLeader[0], value: rawLeader[1] });
+      continue;
+    }
+
+    throw new ApiError(
+      `The server returned an invalid leaderboard response: ${JSON.stringify(body)}`,
+      response.status,
+    );
+  }
+
+  return leaders;
+}
