@@ -70,6 +70,9 @@ public final class LeaderboardController {
     String limit = request.get("limit");
     if (limit != null) {
       n = Integer.parseInt(limit);
+      if (n < 0) {
+        throw new IllegalArgumentException("limit must be zero or greater.");
+      }
     }
 
     Map<String, Object> response = new HashMap<>();

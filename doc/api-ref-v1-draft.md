@@ -157,7 +157,7 @@ limit:	only return top n leaders (not specified (default): 10 / 0: all)
 
 #### Returns
 
-* **200 OK** `{ leaders: [array of (user,rank) pairs] }`
+* **200 OK** `{ leaders: [{ username: [string], score: [integer] }] }`
 * **404 Not Found** `{ message: [string] }`
          <br>Invalid board_name
 

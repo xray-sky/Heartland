@@ -206,8 +206,15 @@ export async function getLeaderboard(
   for (const rawLeader of body.leaders) {
     if (typeof rawLeader === 'object' && rawLeader !== null && !Array.isArray(rawLeader)) {
       const record = rawLeader as Record<string, unknown>;
-      const name = typeof record.key === 'string' ? record.key : typeof record.name === 'string' ? record.name : null;
-      const rawValue = record.value ?? record.rank ?? record.total_hearts ?? record.total_found;
+      const name =
+        typeof record.username === 'string'
+          ? record.username
+          : typeof record.key === 'string'
+            ? record.key
+            : typeof record.name === 'string'
+              ? record.name
+              : null;
+      const rawValue = record.score ?? record.value ?? record.rank ?? record.total_hearts ?? record.total_found;
       const value =
         typeof rawValue === 'number' ? rawValue : typeof rawValue === 'string' ? Number(rawValue) : Number.NaN;
 
