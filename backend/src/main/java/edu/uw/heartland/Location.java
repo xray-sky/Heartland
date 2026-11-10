@@ -21,6 +21,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -71,7 +72,7 @@ public class Location {
 
     try {
       PreparedStatement ps = dbcon.prepareStatement(locInsert);
-      ps.setString(1, name);
+      ps.setString(1, Objects.requireNonNullElse(name, ""));
       ps.setDouble(2, latitude);
       ps.setDouble(3, longitude);
       ps.setString(4, uri);
