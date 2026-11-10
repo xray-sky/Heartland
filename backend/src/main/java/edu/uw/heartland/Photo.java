@@ -5,6 +5,7 @@ package edu.uw.heartland;
 
 import edu.uw.Heartland;
 import edu.uw.heartland.db.NoRecordException;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -28,6 +29,11 @@ import org.apache.commons.imaging.formats.tiff.constants.TiffTagConstants;
 import org.apache.commons.imaging.formats.tiff.taginfos.TagInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import software.amazon.awssdk.core.exception.SdkException;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 /**
  * Photo class for working with JPEG and EXIF (specifically, location data).
@@ -102,19 +108,49 @@ public final class Photo {
   }
 
   /**
-   * Strip all EXIF metadata and save this Photo as a file.
+   * Strip EXIF metadata and save the photo locally or to S3,
+   * depending on application configuration.
    *
-   * <p>TODO: almost certainly, something different is needed for S3
-   *
-   * @param filename name of file to create. Will be clobbered if it exists.
-   * @throws ImagingException on failure of the underlying Apache Commons Imaging framework.
-   * @throws IOException on InputStream failure.
+   * @param filename Local filename or S3 object key.
+   * @return Stored photo reference.
+   * @throws ImagingException if EXIF processing fails.
+   * @throws IOException if saving fails.
    */
+  public String save(final String filename) throws ImagingException, IOException {
+    Config config = Heartland.config();
 
-  public void save(final String filename) throws ImagingException, IOException {
-    OutputStream out = new FileOutputStream(new File(filename));
+    // Strip EXIF metadata
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
     ExifRewriter exifRewriter = new ExifRewriter();
     exifRewriter.removeExifMetadata(img, out);
-    // Imaging.writeImage(Imaging.getBufferedImage(raster), os, out, ImageFormats.JPEG);
+
+    byte[] imageData = out.toByteArray();
+
+    if (config.localObjStore()) {
+      // Local storage
+      try (OutputStream fileOut = new FileOutputStream(filename)) {
+        fileOut.write(imageData);
+      }
+    } else {
+      // S3 storage
+      PutObjectRequest request = PutObjectRequest.builder()
+          .bucket(config.s3Bucket())
+          // necessary to preserve current convention for local storage
+          .key(filename.replaceFirst("^\\./", ""))
+          .contentType("image/jpeg")
+          .build();
+
+      try (S3Client s3 = S3Client.builder()
+          .region(Region.US_EAST_2)
+          .build()) {
+
+        s3.putObject(request, RequestBody.fromBytes(imageData));
+
+      } catch (SdkException e) {
+        throw new IOException("Failed to upload photo to S3", e);
+      }
+    }
+
+    return filename;
   }
 }

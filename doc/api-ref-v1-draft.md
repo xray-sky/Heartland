@@ -72,7 +72,7 @@ All methods may additionally return for unspecified error conditions:
 #### Returns
 
 * **200 OK** `{ start_time: [formatted date string] }`
-* **404 Not Found `{ message: [string] }`
+* **404 Not Found** `{ message: [string] }`
          <br>Invalid location ID
 * **409 Conflict** `{ message: [string] }`
          <br>User already enrolled in a hunt. The returned message is the
@@ -150,16 +150,16 @@ All methods may additionally return for unspecified error conditions:
 #### /leaderboard - leaderboard of users sorted by some metric
 
 **POST**
-`{ board_id: [integer], limit: [integer; optional] }`
+`{ board_name: [string], limit: [integer; optional] }`
 
 #### Optional
-limit:	only return top n leaders (not specified (default): 100 / 0: all)
+limit:	only return top n leaders (not specified (default): 10 / 0: all)
 
 #### Returns
 
-* **200 OK** `{ users: [array of (user,rank) pairs] }`
+* **200 OK** `{ leaders: [{ username: [string], score: [integer] }] }`
 * **404 Not Found** `{ message: [string] }`
-         <br>Invalid metric
+         <br>Invalid board_name
 
 ### /leaderboards - list of available leaderboards
 
@@ -167,3 +167,4 @@ limit:	only return top n leaders (not specified (default): 100 / 0: all)
 
 #### Returns
 
+* **200 OK** `{ count: [integer], board_names: [array of strings] }`
