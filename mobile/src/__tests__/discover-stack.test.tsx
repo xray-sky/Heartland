@@ -28,7 +28,13 @@ async function openNearbyHunts() {
     const url = String(input);
     const body = url.endsWith('/login')
       ? { session_id: 'test-session', expires: '2099-01-01T00:00:00Z' }
-      : mockNearbyResponse;
+      : url.endsWith('/nearby')
+        ? mockNearbyResponse
+        : url.endsWith('/begin')
+          ? { start_time: '2026-01-01T00:00:00Z' }
+          : url.endsWith('/verify')
+            ? { elapsed_time: 10 }
+            : { end_time: '2026-01-01T00:00:10Z', elapsed_time: 10 };
 
     return {
       ok: true,
@@ -104,16 +110,42 @@ describe('Discover stack', () => {
     expectDiscoverTabSelected();
   });
 
-  it('Found it! opens the found screen, and Back to Discover returns to the root', async () => {
+  it('Found it! verifies the device location before opening the found screen', async () => {
     await openActiveHunt();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Found it!' }));
     expect(await screen.findByText('You found it!')).toBeOnTheScreen();
     expect(router.getPathname()).toBe('/hunts/31/found');
     expectDiscoverTabSelected();
+    expect(globalThis.fetch).toHaveBeenLastCalledWith(
+      expect.stringMatching(/\/verify$/),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          session_id: 'test-session',
+          latitude: 47.6553,
+          longitude: -122.3035,
+        }),
+      }),
+    );
 
     await fireEvent.press(screen.getByRole('button', { name: 'Back to Discover' }));
     await waitFor(() => expect(router.getPathname()).toBe('/'));
+  });
+
+  it('stays on the active hunt when the server says the location is incorrect', async () => {
+    const alert = jest.spyOn(Alert, 'alert');
+    await openActiveHunt();
+    (globalThis.fetch as jest.Mock).mockImplementationOnce(async () => ({
+      ok: false,
+      status: 404,
+      json: async () => ({ hint: 'Keep looking. It is nearby.' }),
+    }));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Found it!' }));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Not there yet', 'Keep looking. It is nearby.'));
+    expect(router.getPathname()).toBe('/hunts/31');
+    alert.mockRestore();
   });
 
   it('Abandon Hunt asks first; Cancel stays, Abandon returns to Discover', async () => {

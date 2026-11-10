@@ -137,6 +137,42 @@ export async function abandonHunt(session: Session): Promise<AbandonResponse> {
   return body ?? { end_time: '', elapsed_time: 0 };
 }
 
+export async function verifyHunt(session: Session, latitude: number, longitude: number): Promise<void> {
+  let response: Response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}/verify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        session_id: session.sessionId,
+        latitude,
+        longitude,
+      }),
+    });
+  } catch {
+    throw new ApiError('Unable to connect to the Heartland server.', 0);
+  }
+
+  let body: { message?: unknown; hint?: unknown } | null = null;
+  try {
+    body = (await response.json()) as { message?: unknown; hint?: unknown };
+  } catch {
+    if (response.ok) {
+      throw new ApiError('The server returned an invalid response.', response.status);
+    }
+  }
+
+  if (!response.ok) {
+    const message = typeof body?.hint === 'string'
+      ? body.hint
+      : typeof body?.message === 'string'
+        ? body.message
+        : 'Could not verify this location.';
+    throw new ApiError(message, response.status);
+  }
+}
+
 export type NearbyResponse = {
   count: number;
   locations: {

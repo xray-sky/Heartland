@@ -1,4 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import * as Location from 'expo-location';
+import { useRef } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/Button';
@@ -9,7 +11,7 @@ import { Screen } from '@/components/Screen';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { activeHunt, nearbyHunts, spacing } from '@/constants/theme';
 import { findHunt } from '@/data/mockHunts';
-import { ApiError, abandonHunt } from '@/lib/api';
+import { ApiError, abandonHunt, verifyHunt } from '@/lib/api';
 import { getSession } from '@/lib/session';
 
 function backToDiscover() {
@@ -50,6 +52,7 @@ async function abandonActiveHunt() {
 export default function ActiveHuntScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const hunt = findHunt(id);
+  const verificationInProgress = useRef(false);
 
   if (hunt == null) {
     return (
@@ -59,6 +62,40 @@ export default function ActiveHuntScreen() {
       </Screen>
     );
   }
+
+  const checkLocation = async () => {
+    if (verificationInProgress.current) return;
+    verificationInProgress.current = true;
+
+    try {
+      const session = getSession();
+      if (session == null) {
+        Alert.alert('Unable to verify location', 'Sign in again to complete this hunt.');
+        return;
+      }
+
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== 'granted') {
+        Alert.alert('Location access required', 'Allow location access to verify that you found this spot.');
+        return;
+      }
+
+      const position = await Location.getCurrentPositionAsync({});
+      await verifyHunt(session, position.coords.latitude, position.coords.longitude);
+      router.push(`/hunts/${hunt.id}/found`);
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 404) {
+        Alert.alert('Not there yet', caught.message);
+      } else {
+        Alert.alert(
+          'Unable to verify location',
+          caught instanceof ApiError ? caught.message : 'Could not verify this location. Please try again.',
+        );
+      }
+    } finally {
+      verificationInProgress.current = false;
+    }
+  };
 
   return (
     <Screen>
@@ -70,7 +107,7 @@ export default function ActiveHuntScreen() {
           <Button
             label="Found it!"
             size="large"
-            onPress={() => router.push(`/hunts/${hunt.id}/found`)}
+            onPress={() => void checkLocation()}
             style={styles.action}
           />
         </View>
