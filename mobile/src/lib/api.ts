@@ -1,3 +1,5 @@
+import { File } from 'expo-file-system';
+
 export const API_BASE_URL = 'http://heartland-env.eba-2ajphcdc.us-east-2.elasticbeanstalk.com';
 
 export type Session = {
@@ -61,6 +63,37 @@ export function login(username: string, password: string): Promise<Session> {
 
 export function createAccount(username: string, password: string): Promise<Session> {
   return authenticate('/join', username, password);
+}
+
+export async function submitSpot(session: Session, photoUri: string): Promise<void> {
+  const form = new FormData();
+  form.append('body', JSON.stringify({ session_id: session.sessionId }));
+  form.append('bitmap', new File(photoUri), 'spot.jpg');
+
+  let response: Response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}/submit`, {
+      method: 'POST',
+      body: form,
+    });
+  } catch {
+    throw new ApiError('Unable to connect to the Heartland server.', 0);
+  }
+
+  let body: { message?: unknown } | null = null;
+  try {
+    body = (await response.json()) as { message?: unknown };
+  } catch {
+    if (response.ok) {
+      throw new ApiError('The server returned an invalid response.', response.status);
+    }
+  }
+
+  if (!response.ok) {
+    const message = typeof body?.message === 'string' ? body.message : 'Could not post this spot.';
+    throw new ApiError(message, response.status);
+  }
 }
 
 export type NearbyResponse = {

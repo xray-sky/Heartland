@@ -33,7 +33,15 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Heartland uses your location to show what's nearby."
+          "locationWhenInUsePermission": "Heartland uses your location to tag spot photos and show what's nearby."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Heartland uses your camera to capture spot photos.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ],
       "expo-font"
