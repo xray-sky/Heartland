@@ -266,7 +266,7 @@ public class Search {
   private void update() throws SQLException {
     Connection dbcon = Heartland.config().db().connect();
     String searchUpdate = "UPDATE Searches "
-        + "SET num_tries = ?, success_flag = ?, start_time = ?, end_time = ?, elapsed = ?"
+        + "SET num_tries = ?, success_flag = ?, start_time = ?, end_time = ?, elapsed = ? "
         + "WHERE loc_id = ? AND user_id = ?";
 
     try {

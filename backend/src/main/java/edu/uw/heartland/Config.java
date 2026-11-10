@@ -31,15 +31,16 @@ public final class Config {
   private static final Integer DEFAULT_PHOTO_SIZE_LIMIT_MB = 15;
   private static final String DEFAULT_PHOTO_TMP_DIR = ".phototmp";
   private static final String DEFAULT_DBFILE = "Heartland.db";
-  private static final String RDS_DB_NAME = "heartland";
-  private Integer port = DEFAULT_PORT;
-  private Integer dbPort = DEFAULT_DB_PORT;
-  private String awsRdsHostname = "";
-  private String awsS3Bucket = "";
-  private String dbUser = "melonkuma";
+  private static final String DEFAULT_RDS_DB_NAME = "heartland";
   private Integer photoSz = DEFAULT_PHOTO_SIZE_LIMIT_MB;
   private String photoTmp = DEFAULT_PHOTO_TMP_DIR;
+  private Integer port = DEFAULT_PORT;
+  private Integer dbPort = DEFAULT_DB_PORT;
   private String dbUri = "jdbc:sqlite:" + DEFAULT_DBFILE;
+  private String awsRdsDbName = DEFAULT_RDS_DB_NAME;
+  private String awsRdsHostname = "";
+  private String awsS3Bucket = "heartland-photos";
+  private String dbUser = "melonkuma";
   private String cfile;
 
   /**
@@ -77,7 +78,11 @@ public final class Config {
       switch (p.getKey()) {
         case "AWS_RDS_HOSTNAME":
           awsRdsHostname = p.getValue();
-          logger.debug("using AWS RDS URI: {}", awsRdsHostname);
+          logger.debug("using AWS RDS host: {}", awsRdsHostname);
+          break;
+        case "AWS_RDS_DB_NAME":
+          awsRdsDbName = p.getValue();
+          logger.debug("using AWS RDS db name: {}", awsRdsDbName);
           break;
         case "AWS_S3_BUCKET":
           awsS3Bucket = p.getValue();
@@ -118,6 +123,15 @@ public final class Config {
     }
 
     logger.info("Database URI: {}", dbUri);
+  }
+
+  /**
+   * Returns the configured S3 bucket name.
+   *
+   * @return S3 bucket name, or an empty string if local storage is enabled.
+   */
+  public String s3Bucket() {
+    return awsS3Bucket;
   }
 
   /**
@@ -212,6 +226,8 @@ public final class Config {
     String hostname = System.getenv("AWS_RDS_HOSTNAME");
     String username = System.getenv("DB_USER");
     String listenPort = System.getenv("LISTEN_PORT");
+    final String s3Bucket = System.getenv("AWS_S3_BUCKET");
+
     if (hostname != null && !hostname.isBlank()) {
       awsRdsHostname = hostname;
     }
@@ -222,11 +238,16 @@ public final class Config {
     if (listenPort != null && !listenPort.isBlank()) {
       port = Integer.parseInt(listenPort);
     }
+    if (s3Bucket != null && !s3Bucket.isBlank()) {
+      awsS3Bucket = s3Bucket;
+    }
 
     reinit();
 
     logger.info("Database URI: {}", dbUri);
     logger.info("Listening on port: {}", port);
+    logger.info("Photo storage: {}",
+        localObjStore() ? "Local" : "S3");
   }
 
   private void reinit() {
@@ -252,12 +273,15 @@ public final class Config {
   }
 
   private void initRemoteDb() {
-    dbUri = "jdbc:postgresql://" + awsRdsHostname + ":" + dbPort + "/" + RDS_DB_NAME;
+    dbUri = "jdbc:postgresql://" + awsRdsHostname + ":" + dbPort + "/" + awsRdsDbName;
     logger.debug("using remote PostgreSQL database: {}", dbUri);
   }
 
   private void initRemotePhotoStore() {
-    // TODO:
+    if (awsS3Bucket.isBlank()) {
+      throw new IllegalStateException("S3 bucket name is not configured.");
+    }
+    logger.info("Using remote S3 photo storage: {}", awsS3Bucket);
   }
 
 }

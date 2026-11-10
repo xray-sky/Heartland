@@ -5,7 +5,7 @@
     <!-- project coordinates - values which uniquely identify this project -->
     <groupId>edu.uw</groupId>
     <artifactId>Heartland</artifactId>
-    <version>0.9.6</version>
+    <version>0.9.8</version>
 
     <!-- library dependencies -->
     <dependencies>

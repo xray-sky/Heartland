@@ -23,6 +23,16 @@ export type NearbyResponse = {
   completed: number[];
 };
 
+let currentNearbyResponse: NearbyResponse | null = null;
+
+export function setNearbyResponse(response: NearbyResponse | null): void {
+  currentNearbyResponse = response;
+}
+
+export function getNearbyResponse(): NearbyResponse | null {
+  return currentNearbyResponse;
+}
+
 // Every hunt is distinct and has its own photo. One (West Point Light) is already completed.
 export const mockNearbyResponse: NearbyResponse = {
   count: 4,
@@ -78,5 +88,6 @@ export function huntDisplayName(hunt: Hunt): string {
 
 // Looks a hunt up by the id from a route param. Completed hunts are included.
 export function findHunt(id: string | undefined): Hunt | undefined {
-  return mockNearbyResponse.locations.find((hunt) => String(hunt.id) === id);
+  const response = getNearbyResponse() ?? mockNearbyResponse;
+  return response.locations.find((hunt) => String(hunt.id) === id);
 }

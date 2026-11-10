@@ -21,6 +21,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -71,7 +72,7 @@ public class Location {
 
     try {
       PreparedStatement ps = dbcon.prepareStatement(locInsert);
-      ps.setString(1, name);
+      ps.setString(1, Objects.requireNonNullElse(name, ""));
       ps.setDouble(2, latitude);
       ps.setDouble(3, longitude);
       ps.setString(4, uri);
@@ -136,8 +137,7 @@ public class Location {
   // these getters are getFoo() to appease the Jackson JSON serializer
 
   /**
-   * Have a javadoc comment. We are only here to appease stylecheck.
-   * Quality is job 4 for the moment. Actual comments to come.
+   * This location's numeric ID.
    */
 
   public Integer getId() {
@@ -145,8 +145,7 @@ public class Location {
   }
 
   /**
-   * Have a javadoc comment. We are only here to appease stylecheck.
-   * Quality is job 4 for the moment. Actual comments to come.
+   * Name of this location (non-unique).
    */
 
   public String getName() {
@@ -154,17 +153,22 @@ public class Location {
   }
 
   /**
-   * Have a javadoc comment. We are only here to appease stylecheck.
-   * Quality is job 4 for the moment. Actual comments to come.
+   * URI of this location's photo.
    */
 
   public String getPhotoUri() {
-    return photoUri;
+    Config config = Heartland.config();
+    if (config.localObjStore()) {
+      return photoUri;
+    }
+
+    String key = photoUri.startsWith("./") ? photoUri.substring(2) : photoUri;
+    return "https://" + config.s3Bucket()
+        + ".s3.us-east-2.amazonaws.com/" + key;
   }
 
   /**
-   * Have a javadoc comment. We are only here to appease stylecheck.
-   * Quality is job 4 for the moment. Actual comments to come.
+   * Number of times this location has been heart()ed.
    */
 
   public Integer getHearts() {
@@ -172,12 +176,22 @@ public class Location {
   }
 
   /**
-   * Have a javadoc comment. We are only here to appease stylecheck.
-   * Quality is job 4 for the moment. Actual comments to come.
+   * User ID of user who submitted this location.
    */
 
   public String getSubmitter() {
     return submitter;
+  }
+
+  /**
+   * Add a heart to this location.
+   *
+   * @throws SQLException on database fault.
+   */
+
+  public void heart() throws SQLException {
+    hearts += 1;
+    update();
   }
 
   /**
@@ -302,5 +316,27 @@ public class Location {
     corners[2] = latitude - displacement;
     corners[3] = longitude - displacement;
     return corners;
+  }
+
+  // persist current object state to database
+  // can't be used to change submitter, GPS position, or photo URI (we consider these invariant).
+
+  private void update() throws SQLException {
+    Connection dbcon = Heartland.config().db().connect();
+    String locUpdate = "UPDATE Locations SET name = ?, hearts = ?, mod_flag = ? WHERE id = ?";
+
+    try {
+      PreparedStatement ps = dbcon.prepareStatement(locUpdate);
+      ps.setString(1, name);
+      ps.setInt(2, hearts);
+      ps.setBoolean(3, moderated);
+      ps.setInt(4, id);
+
+      if (ps.executeUpdate() < 1) {
+        throw new SQLException("Failed to update location id " + id);
+      }
+    } finally {
+      dbcon.close();
+    }
   }
 }

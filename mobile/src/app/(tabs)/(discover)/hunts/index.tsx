@@ -9,10 +9,12 @@ import { Screen } from '@/components/Screen';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { StackCounter } from '@/components/StackCounter';
 import { colors, fontSizes, nearbyHunts, spacing } from '@/constants/theme';
-import { getVisibleHunts, mockNearbyResponse } from '@/data/mockHunts';
+import { getVisibleHunts } from '@/data/mockHunts';
+import { useNearbyHunts } from '@/lib/useNearbyHunts';
 
 export default function NearbyHuntsScreen() {
-  const hunts = getVisibleHunts(mockNearbyResponse);
+  const { response, loading, error } = useNearbyHunts();
+  const hunts = response == null ? [] : getVisibleHunts(response);
   const [topIndex, setTopIndex] = useState(0);
   const top = hunts[topIndex];
 
@@ -23,7 +25,11 @@ export default function NearbyHuntsScreen() {
     <Screen>
       <BackButton />
       <ScreenTitle title="Nearby Hunts" />
-      {top == null ? (
+      {loading ? (
+        <Text style={styles.empty}>Finding hunts near you...</Text>
+      ) : error != null ? (
+        <Text style={styles.empty}>{error}</Text>
+      ) : top == null ? (
         <Text style={styles.empty}>No hunts nearby right now.</Text>
       ) : (
         <>

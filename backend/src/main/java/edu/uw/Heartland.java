@@ -5,7 +5,7 @@ import edu.uw.heartland.Config;
 import edu.uw.heartland.GameplayException;
 import edu.uw.heartland.api.ExceptionController;
 import edu.uw.heartland.api.GameplayController;
-import edu.uw.heartland.api.JsonUtil;
+import edu.uw.heartland.api.LeaderboardController;
 import edu.uw.heartland.api.LocationController;
 import edu.uw.heartland.api.UserController;
 import edu.uw.heartland.db.DuplicateRecordException;
@@ -13,9 +13,7 @@ import edu.uw.heartland.db.NoRecordException;
 import io.javalin.Javalin;
 import io.javalin.config.SizeUnit;
 import io.javalin.http.HttpStatus;
-import io.javalin.http.UploadedFile;
 import io.javalin.http.staticfiles.Location;
-import io.javalin.util.FileUtil;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.sql.SQLException;
@@ -106,16 +104,25 @@ public final class Heartland {
 
       // Heartland API
 
+      // TODO: test that requests rejected for size don't e.g. cause a busted
+      //       location insert, probably several potential error cases here for
+      //       multiple routes
+
       config.routes.post("/join", UserController::join);
       config.routes.post("/login", UserController::login);
+      config.routes.post("/logout", UserController::logout);
 
       config.routes.post("/abandon", GameplayController::abandon);
       config.routes.post("/begin", GameplayController::begin);
       config.routes.post("/verify", GameplayController::verify);
 
+      config.routes.post("/heart", LocationController::heart);
       config.routes.post("/location", LocationController::location);
       config.routes.post("/nearby", LocationController::nearby);
       config.routes.post("/submit", LocationController::submit);
+
+      config.routes.post("/leaderboard", LeaderboardController::leaderboard);
+      config.routes.post("/leaderboards", LeaderboardController::leaderboards);
 
       // if we are not using S3, enable file serving on /photos
       if (cf.localObjStore()) {
