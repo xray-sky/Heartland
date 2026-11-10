@@ -32,6 +32,16 @@ https://docs.google.com/document/d/1yI2B4yHnGbFjTyb6vV-FGl5RvD-2EkqN5XMAV_kF4IE/
 
 https://uw-heartland.atlassian.net/jira/software/projects/HEAR/boards/1?filter=assignee+%3D+712020%3Adda3e995-2abc-4c47-9c89-78cb38d92e40&groupBy=none&atlOrigin=eyJpIjoiYWNjOTM1NWM2OTRhNGNiMzllODQ1NGE5OGQwYTQ5YTAiLCJwIjoiaiJ9
 
+## Functional use cases
+
+* **Find nearby locations** Completed for week 5.
+* **Start a new hunt** API functional for week 5. UI in progress.
+* **Complete a hunt** API functional for week 5. UI in progress.
+* **Quit the current hunt** API functional for week 5. UI in progress.
+* **Upload a photo / create a new hunt** API functional for week 5. UI in progress.
+* **Check the leaderboard** API functional for week 6. UI in progress.
+* **Change a user password** Not started.
+
 ## Repository structure
 
 * /doc - assorted project documentation. API ref, ER diagrams, etc.
