@@ -4,7 +4,6 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View
 import { Screen } from '@/components/Screen';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { colors, fontSizes, fontWeights, fonts, radii, shadows, spacing } from '@/constants/theme';
-import { mockNearbyResponse } from '@/data/mockHunts';
 import { getLeaderboard, type LeaderboardEntry } from '@/lib/api';
 import { getSession } from '@/lib/session';
 import { huntPhoto } from '@/lib/huntPhoto';
@@ -12,20 +11,21 @@ import { huntPhoto } from '@/lib/huntPhoto';
 type Board = 'explorers' | 'spots';
 
 function LeaderboardRow({ leader, rank, board }: { leader: LeaderboardEntry; rank: number; board: Board }) {
-  const spot = mockNearbyResponse.locations[(rank - 1) % mockNearbyResponse.locations.length];
   const scoreLabel = board === 'spots' ? 'likes' : 'spots found';
+  const title = leader.key;
+  const subtitle = board === 'spots' ? (leader.submitter == null ? 'posted hunt' : `posted by ${leader.submitter}`) : `${leader.value} spots found`;
 
   return (
     <View style={[styles.row, rank === 1 && styles.firstRow]}>
       <View style={styles.identity}>
         <Text style={styles.rank}>{rank}</Text>
         <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{leader.key.slice(0, 1).toUpperCase()}</Text>
+          <Text style={styles.avatarText}>{title.slice(0, 1).toUpperCase()}</Text>
         </View>
         <View style={styles.identityText}>
-          <Text style={styles.username} numberOfLines={1}>{leader.key}</Text>
+          <Text style={styles.username} numberOfLines={1}>{title}</Text>
           <Text style={styles.spotName} numberOfLines={1}>
-            {board === 'spots' ? spot.name : `${leader.value} spots found`}
+            {subtitle}
           </Text>
           <View style={styles.squiggle} />
         </View>
@@ -34,7 +34,9 @@ function LeaderboardRow({ leader, rank, board }: { leader: LeaderboardEntry; ran
       <View style={styles.stampColumn}>
         {board === 'spots' && (
           <View style={styles.stamp}>
-            <Image source={huntPhoto(spot.photoUri)} resizeMode="cover" style={styles.stampImage} />
+            {leader.photoUri != null && (
+              <Image source={huntPhoto(leader.photoUri)} resizeMode="cover" style={styles.stampImage} />
+            )}
             <View style={styles.stampLabel} />
           </View>
         )}
@@ -42,7 +44,7 @@ function LeaderboardRow({ leader, rank, board }: { leader: LeaderboardEntry; ran
           <Text style={styles.score}>{leader.value.toLocaleString()}</Text>
           <Text style={styles.scoreLabel}>{scoreLabel}</Text>
         </View>
-      </View>
+    </View>
     </View>
   );
 }
@@ -50,7 +52,7 @@ function LeaderboardRow({ leader, rank, board }: { leader: LeaderboardEntry; ran
 export default function RanksScreen() {
   const [hearted, setHearted] = useState<LeaderboardEntry[]>([]);
   const [hunters, setHunters] = useState<LeaderboardEntry[]>([]);
-  const [board, setBoard] = useState<Board>('spots');
+  const [board, setBoard] = useState<Board>('explorers');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,8 +66,8 @@ export default function RanksScreen() {
 
     let active = true;
     Promise.all([
-      getLeaderboard(session, 'Most Hearted Locations'),
-      getLeaderboard(session, 'Most Successful Hunters'),
+      getLeaderboard(session, 'Most Hearted Locations', 5),
+      getLeaderboard(session, 'Most Successful Hunters', 5),
     ])
       .then(([heartedLeaders, hunterLeaders]) => {
         if (!active) return;
