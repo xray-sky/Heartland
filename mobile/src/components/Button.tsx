@@ -1,33 +1,39 @@
 import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
-import { button, colors, fontSizes, fontWeights, radii } from '@/constants/theme';
+import { button, colors, fontSizes, fontWeights, fonts, radii } from '@/constants/theme';
 
 type Props = {
   label: string;
   onPress: () => void;
-  // primary: maroon fill. secondary: white with a line border.
-  variant?: 'primary' | 'secondary';
+  // primary: maroon fill. secondary: white with a line border. cream: cream with a line border.
+  variant?: 'primary' | 'secondary' | 'cream';
   // large: taller button used for screen-level actions.
-  size?: 'regular' | 'large';
+  // xl: User Settings style, 57pt tall with a Young Serif label.
+  size?: 'regular' | 'large' | 'xl';
+  // For buttons that act as a choice (e.g. SegmentedToggle). Announced to screen readers.
+  selected?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
-export function Button({ label, onPress, variant = 'primary', size = 'regular', style }: Props) {
-  const secondary = variant === 'secondary';
+export function Button({ label, onPress, variant = 'primary', size = 'regular', selected, style }: Props) {
+  const filled = variant === 'primary';
 
   return (
     <Pressable
       role="button"
       accessibilityLabel={label}
+      accessibilityState={selected == null ? undefined : { selected }}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        secondary && styles.secondary,
+        variant === 'secondary' && styles.secondary,
+        variant === 'cream' && styles.cream,
         size === 'large' && styles.large,
+        size === 'xl' && styles.xl,
         pressed && styles.pressed,
         style,
       ]}>
-      <Text style={[styles.label, secondary && styles.secondaryLabel]}>{label}</Text>
+      <Text style={[styles.label, !filled && styles.outlinedLabel, size === 'xl' && styles.xlLabel]}>{label}</Text>
     </Pressable>
   );
 }
@@ -46,8 +52,18 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     backgroundColor: colors.white,
   },
+  cream: {
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.cream,
+  },
   large: {
     paddingVertical: button.paddingYLarge,
+  },
+  xl: {
+    height: button.heightXl,
+    paddingVertical: 0,
+    borderRadius: radii.lg,
   },
   pressed: {
     opacity: 0.85,
@@ -57,7 +73,12 @@ const styles = StyleSheet.create({
     fontWeight: fontWeights.semibold,
     color: colors.white,
   },
-  secondaryLabel: {
+  outlinedLabel: {
     color: colors.maroon,
+  },
+  xlLabel: {
+    fontFamily: fonts.heading,
+    fontSize: fontSizes.settingsButton,
+    fontWeight: undefined,
   },
 });

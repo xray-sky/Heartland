@@ -65,6 +65,25 @@ export function createAccount(username: string, password: string): Promise<Sessi
   return authenticate('/join', username, password);
 }
 
+// POST /logout { session_id } → 200 {}. The server deletes all of this user's sessions.
+export async function logout(session: Session): Promise<void> {
+  let response: Response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}/logout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_id: session.sessionId }),
+    });
+  } catch {
+    throw new ApiError('Unable to connect to the Heartland server.', 0);
+  }
+
+  if (!response.ok) {
+    throw new ApiError('Could not log out on the server.', response.status);
+  }
+}
+
 export async function submitSpot(session: Session, photoUri: string): Promise<void> {
   const form = new FormData();
   form.append('body', JSON.stringify({ session_id: session.sessionId }));
@@ -333,4 +352,40 @@ export async function getLeaderboard(
   }
 
   return leaders;
+}
+
+// Location JSON, as returned by /location, /nearby and the "Most Hearted Locations" board.
+export type LocationRecord = {
+  id: number;
+  name: string;
+  photoUri: string;
+  hearts: number;
+  // Uploader's username.
+  submitter: string;
+};
+
+// Spots posted by the logged-in user, most hearted first.
+// WORKAROUND: no endpoint lists one user's spots yet. "Most Hearted Locations" with limit 0
+// returns every location, so this downloads them all and keeps the user's own. It gets slower
+// as the game grows (the server also loads each location separately). Swap the body for a
+// dedicated endpoint when the backend has one; callers won't need to change.
+export async function getPostedSpots(session: Session): Promise<LocationRecord[]> {
+  const leaders = await getLeaderboard(session, 'Most Hearted Locations', 0);
+  // Case-insensitive: the session keeps the username as typed at login.
+  const me = session.username.toLowerCase();
+
+  const spots: LocationRecord[] = [];
+  for (const leader of leaders) {
+    if (leader.id == null || leader.submitter?.toLowerCase() !== me) {
+      continue;
+    }
+    spots.push({
+      id: leader.id,
+      name: leader.name ?? '',
+      photoUri: leader.photoUri ?? '',
+      hearts: leader.hearts ?? leader.value,
+      submitter: leader.submitter,
+    });
+  }
+  return spots;
 }
