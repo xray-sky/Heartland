@@ -186,6 +186,11 @@ export async function getNearby(
 export type LeaderboardEntry = {
   key: string;
   value: number;
+  id?: number;
+  name?: string;
+  photoUri?: string;
+  hearts?: number;
+  submitter?: string;
 };
 
 export type LeaderboardBoard = 'Most Hearted Locations' | 'Most Successful Hunters';
@@ -258,6 +263,29 @@ export async function getLeaderboard(
   for (const rawLeader of body.leaders) {
     if (typeof rawLeader === 'object' && rawLeader !== null && !Array.isArray(rawLeader)) {
       const record = rawLeader as Record<string, unknown>;
+      const locationId = typeof record.id === 'number' ? record.id : Number(record.id);
+      const locationName = typeof record.name === 'string' ? record.name : '';
+      const locationHearts = typeof record.hearts === 'number' ? record.hearts : Number(record.hearts);
+      const photoUri =
+        typeof record.photoUri === 'string'
+          ? record.photoUri
+          : typeof record.photo_uri === 'string'
+            ? record.photo_uri
+            : typeof record.photoUrl === 'string'
+              ? record.photoUrl
+              : undefined;
+      if (Number.isFinite(locationId) && Number.isFinite(locationHearts) && 'id' in record && 'hearts' in record) {
+        leaders.push({
+          key: locationName.trim() === '' ? 'Untitled spot' : locationName,
+          value: locationHearts,
+          id: locationId,
+          name: locationName,
+          photoUri,
+          hearts: locationHearts,
+          submitter: typeof record.submitter === 'string' ? record.submitter : undefined,
+        });
+        continue;
+      }
       const name =
         typeof record.username === 'string'
           ? record.username
