@@ -10,7 +10,7 @@ const hunts = getVisibleHunts(mockNearbyResponse);
 function stack(topIndex: number) {
   return (
     <GestureHandlerRootView>
-      <PostcardStack hunts={hunts} topIndex={topIndex} onSkip={jest.fn()} />
+      <PostcardStack hunts={hunts} topIndex={topIndex} onNext={jest.fn()} />
     </GestureHandlerRootView>
   );
 }

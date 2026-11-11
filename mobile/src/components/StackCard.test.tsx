@@ -30,7 +30,7 @@ async function renderTopCard() {
 }
 
 describe('StackCard', () => {
-  it.each([1, -1])('skips when swiped far enough (direction %d)', async (direction) => {
+  it.each([1, -1])('moves on when swiped far enough (direction %d)', async (direction) => {
     const onSwiped = await renderTopCard();
 
     swipe(direction * (huntStack.swipeThreshold + 50));
