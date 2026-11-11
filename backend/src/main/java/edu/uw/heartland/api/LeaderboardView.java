@@ -1,6 +1,8 @@
 package edu.uw.heartland.api;
 
 import edu.uw.Heartland;
+import edu.uw.heartland.Location;
+import edu.uw.heartland.db.NoRecordException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -37,7 +39,7 @@ public final class LeaderboardView {
     Connection dbcon = Heartland.config().db().connect();
     String leaderQuery = "SELECT U.name AS name, COUNT(S.loc_id) AS total_found "
         + "FROM Searches AS S INNER JOIN Users AS U ON S.user_id = U.id "
-        + "WHERE S.success_flag GROUP BY U.name ORDER BY total_found DESC";
+        + "WHERE S.success_flag GROUP BY U.name ORDER BY total_found DESC, U.name ASC";
     if (n == null || n > 0) {
       leaderQuery += " LIMIT ?";
     }
@@ -66,21 +68,19 @@ public final class LeaderboardView {
   }
 
   /**
-   * Leaderboard - users with greatest total number of hearts across all
-   * their submitted locations.
+   * Leaderboard - locations with the greatest number of hearts.
    *
    * @param n depth of leaderboard
-   * @return ordered (descending) List of pairs - username/total hearts
+   * @return ordered (descending) List of locations
    * @throws SQLException on database fault.
    */
 
-  public static List<Map<String, Object>> mostHeartedUsers(Integer n)
-      throws SQLException {
+  public static List<Map<String, Object>> mostHeartedLocations(Integer n)
+      throws NoRecordException, SQLException {
     List<Map<String, Object>> leaders = new ArrayList<>();
     Connection dbcon = Heartland.config().db().connect();
-    String leaderQuery = "SELECT U.name AS name, SUM(L.hearts) AS total_hearts "
-        + "FROM Locations AS L INNER JOIN Users AS U ON L.submitter = U.id "
-        + "GROUP BY U.name ORDER BY total_hearts DESC";
+    String leaderQuery = "SELECT L.id FROM Locations AS L "
+        + "ORDER BY L.hearts DESC, LOWER(COALESCE(L.name, '')) ASC, L.id ASC";
     if (n == null || n > 0) {
       leaderQuery += " LIMIT ?";
     }
@@ -96,9 +96,13 @@ public final class LeaderboardView {
 
       if (leaderResult.isBeforeFirst()) {
         while (leaderResult.next()) {
+          Location location = new Location(leaderResult.getInt("id"));
           Map<String, Object> leader = new LinkedHashMap<>();
-          leader.put("username", leaderResult.getString("name"));
-          leader.put("score", leaderResult.getInt("total_hearts"));
+          leader.put("id", location.getId());
+          leader.put("name", location.getName());
+          leader.put("photoUri", location.getPhotoUri());
+          leader.put("hearts", location.getHearts());
+          leader.put("submitter", location.getSubmitter());
           leaders.add(leader);
         }
       }
