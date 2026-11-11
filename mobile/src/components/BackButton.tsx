@@ -1,35 +1,53 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import Svg, { Path, SvgXml } from 'react-native-svg';
 
-import { colors, spacing, tabBar } from '@/constants/theme';
+import { backChevron } from '@/constants/figmaSvgs';
+import { colors, radii, spacing, tabBar, userSettings } from '@/constants/theme';
 
-// Left-arrow button that pops the current stack screen.
-export function BackButton() {
+type Props = {
+  // arrow: dark left arrow (Nearby Hunts). chevron: maroon "<" in a 44pt target (User Settings).
+  variant?: 'arrow' | 'chevron';
+  style?: StyleProp<ViewStyle>;
+};
+
+// Button that pops the current stack screen.
+export function BackButton({ variant = 'arrow', style }: Props) {
   return (
     <Pressable
       role="button"
       accessibilityLabel="Back"
       hitSlop={spacing.sm}
       onPress={() => router.back()}
-      style={styles.button}>
-      <Svg
-        width={tabBar.iconSize}
-        height={tabBar.iconSize}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke={colors.maroonDark}
-        strokeWidth={tabBar.strokeActive}
-        strokeLinecap="round"
-        strokeLinejoin="round">
-        <Path d="M19 12H5M11 6l-6 6 6 6" />
-      </Svg>
+      style={[variant === 'chevron' ? styles.chevron : styles.arrow, style]}>
+      {variant === 'chevron' ? (
+        <SvgXml xml={backChevron} width={24} height={24} />
+      ) : (
+        <Svg
+          width={tabBar.iconSize}
+          height={tabBar.iconSize}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={colors.maroonDark}
+          strokeWidth={tabBar.strokeActive}
+          strokeLinecap="round"
+          strokeLinejoin="round">
+          <Path d="M19 12H5M11 6l-6 6 6 6" />
+        </Svg>
+      )}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  button: {
+  arrow: {
     alignSelf: 'flex-start',
+  },
+  chevron: {
+    width: userSettings.backSize,
+    height: userSettings.backSize,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.tab,
   },
 });

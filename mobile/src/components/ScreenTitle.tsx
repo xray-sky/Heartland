@@ -7,12 +7,14 @@ type Props = {
   subtitle?: string;
   // Maroon instead of the usual dark text, for celebratory titles.
   accent?: boolean;
+  // Centre the title (e.g. between a back button and the screen edge).
+  centered?: boolean;
 };
 
-export function ScreenTitle({ title, subtitle, accent = false }: Props) {
+export function ScreenTitle({ title, subtitle, accent = false, centered = false }: Props) {
   return (
     <View style={styles.container}>
-      <Text role="heading" style={[styles.title, accent && styles.accent]}>
+      <Text role="heading" style={[styles.title, accent && styles.accent, centered && styles.centered]}>
         {title}
       </Text>
       {subtitle != null && <Text style={styles.subtitle}>{subtitle}</Text>}
@@ -33,6 +35,9 @@ const styles = StyleSheet.create({
   },
   accent: {
     color: colors.maroon,
+  },
+  centered: {
+    textAlign: 'center',
   },
   subtitle: {
     fontSize: fontSizes.subtitle,

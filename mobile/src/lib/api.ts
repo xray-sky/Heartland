@@ -65,6 +65,25 @@ export function createAccount(username: string, password: string): Promise<Sessi
   return authenticate('/join', username, password);
 }
 
+// POST /logout { session_id } → 200 {}. The server deletes all of this user's sessions.
+export async function logout(session: Session): Promise<void> {
+  let response: Response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}/logout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_id: session.sessionId }),
+    });
+  } catch {
+    throw new ApiError('Unable to connect to the Heartland server.', 0);
+  }
+
+  if (!response.ok) {
+    throw new ApiError('Could not log out on the server.', response.status);
+  }
+}
+
 export async function submitSpot(session: Session, photoUri: string): Promise<void> {
   const form = new FormData();
   form.append('body', JSON.stringify({ session_id: session.sessionId }));
