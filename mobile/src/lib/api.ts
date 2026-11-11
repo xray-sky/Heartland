@@ -353,3 +353,39 @@ export async function getLeaderboard(
 
   return leaders;
 }
+
+// Location JSON, as returned by /location, /nearby and the "Most Hearted Locations" board.
+export type LocationRecord = {
+  id: number;
+  name: string;
+  photoUri: string;
+  hearts: number;
+  // Uploader's username.
+  submitter: string;
+};
+
+// Spots posted by the logged-in user, most hearted first.
+// WORKAROUND: no endpoint lists one user's spots yet. "Most Hearted Locations" with limit 0
+// returns every location, so this downloads them all and keeps the user's own. It gets slower
+// as the game grows (the server also loads each location separately). Swap the body for a
+// dedicated endpoint when the backend has one; callers won't need to change.
+export async function getPostedSpots(session: Session): Promise<LocationRecord[]> {
+  const leaders = await getLeaderboard(session, 'Most Hearted Locations', 0);
+  // Case-insensitive: the session keeps the username as typed at login.
+  const me = session.username.toLowerCase();
+
+  const spots: LocationRecord[] = [];
+  for (const leader of leaders) {
+    if (leader.id == null || leader.submitter?.toLowerCase() !== me) {
+      continue;
+    }
+    spots.push({
+      id: leader.id,
+      name: leader.name ?? '',
+      photoUri: leader.photoUri ?? '',
+      hearts: leader.hearts ?? leader.value,
+      submitter: leader.submitter,
+    });
+  }
+  return spots;
+}

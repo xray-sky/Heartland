@@ -3,13 +3,22 @@ import { fireEvent, renderRouter, screen, waitFor, type RenderRouterResult } fro
 import { Alert } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { PLACEHOLDER_FOUND_SPOTS, PLACEHOLDER_POSTED_SPOTS } from '@/data/mockProfile';
-import { API_BASE_URL } from '@/lib/api';
+import { PLACEHOLDER_FOUND_SPOTS } from '@/data/mockProfile';
+import { API_BASE_URL, getPostedSpots, type LocationRecord } from '@/lib/api';
 import { clearSession, getSession, setSession } from '@/lib/session';
 
 // Drives the real routes in src/app through the Me tab's stack (Me → User Settings).
 // The root layout is swapped for a bare one because the real one waits on font loading.
 let router: RenderRouterResult;
+
+// No network: the Me screen's data call is mocked; everything else in api.ts is real.
+jest.mock('@/lib/api', () => ({ ...jest.requireActual('@/lib/api'), getPostedSpots: jest.fn() }));
+const mockGetPostedSpots = getPostedSpots as jest.MockedFunction<typeof getPostedSpots>;
+
+const MY_SPOTS: LocationRecord[] = [
+  { id: 7, name: 'Gas Works', photoUri: 'https://bucket/gas.jpg', hearts: 90, submitter: 'tester' },
+  { id: 9, name: 'Fremont Rocket', photoUri: 'https://bucket/rocket.jpg', hearts: 4, submitter: 'tester' },
+];
 
 const signedIn = { username: 'tester', sessionId: 'test-session', expires: '2099-01-01T00:00:00Z' };
 
@@ -27,7 +36,7 @@ async function renderAt(initialUrl: string) {
 
 async function openMe() {
   await renderAt('/me');
-  expect(await screen.findByRole('heading', { name: 'tester' })).toBeOnTheScreen();
+  expect(await screen.findByText('2 spots posted · 94 hearts')).toBeOnTheScreen();
 }
 
 async function openSettings() {
@@ -49,6 +58,7 @@ function expectStamps(spots: { id: number }[]) {
 describe('Me stack', () => {
   beforeEach(() => {
     setSession(signedIn);
+    mockGetPostedSpots.mockResolvedValue(MY_SPOTS);
     globalThis.fetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }) as Response);
   });
   afterEach(() => clearSession());
@@ -56,11 +66,11 @@ describe('Me stack', () => {
   it('shows the username, stats and the Your Spots stamp book', async () => {
     await openMe();
 
-    expect(screen.getByText('3 spots posted · 312 hearts')).toBeOnTheScreen();
-    expectStamps(PLACEHOLDER_POSTED_SPOTS);
+    expect(screen.getByRole('heading', { name: 'tester' })).toBeOnTheScreen();
+    expectStamps(MY_SPOTS);
     expect(screen.getByRole('button', { name: 'Post a spot' })).toBeOnTheScreen();
-    // 3 stamps + the Post a spot slot, filled out to three rows of three.
-    expect(screen.getAllByTestId('stamp-slot-empty')).toHaveLength(5);
+    // 2 stamps + Post a spot, then one empty row.
+    expect(screen.getAllByTestId('stamp-slot-empty')).toHaveLength(3);
     expectMeTabSelected();
   });
 
@@ -69,14 +79,14 @@ describe('Me stack', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Your Finds' }));
     expectStamps(PLACEHOLDER_FOUND_SPOTS);
-    for (const spot of PLACEHOLDER_POSTED_SPOTS) {
+    for (const spot of MY_SPOTS) {
       expect(screen.queryByTestId(`stamp-${spot.id}`)).not.toBeOnTheScreen();
     }
     expect(screen.queryByRole('button', { name: 'Post a spot' })).not.toBeOnTheScreen();
     expect(screen.getAllByTestId('stamp-slot-empty')).toHaveLength(5);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Your Spots' }));
-    expectStamps(PLACEHOLDER_POSTED_SPOTS);
+    expectStamps(MY_SPOTS);
     expect(screen.getByRole('button', { name: 'Post a spot' })).toBeOnTheScreen();
   });
 
