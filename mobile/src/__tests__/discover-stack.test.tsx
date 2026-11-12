@@ -35,20 +35,11 @@ async function renderAt(initialUrl: string) {
 }
 
 // Already signed in (see beforeEach), so / goes straight to Discover, which loads POST /nearby.
-// The mock must be in place before rendering because Discover fetches on mount.
+// Install the URL-aware mock before rendering because Discover fetches on mount.
 async function openNearbyHunts() {
-  globalThis.fetch = jest.fn(async () => ({
-    ok: true,
-    status: 200,
-    json: async () => mockNearbyResponse,
-  }) as Response) as unknown as typeof fetch;
-
-  await renderAt('/');
   globalThis.fetch = jest.fn(async (input: string | URL | Request) => {
     const url = String(input);
-    const body = url.endsWith('/login')
-      ? { session_id: 'test-session', expires: '2099-01-01T00:00:00Z' }
-      : url.endsWith('/nearby')
+    const body = url.endsWith('/nearby')
         ? mockNearbyResponse
         : url.endsWith('/begin')
           ? { start_time: '2026-01-01T00:00:00Z' }
@@ -63,9 +54,7 @@ async function openNearbyHunts() {
     } as Response;
   }) as jest.MockedFunction<typeof fetch>;
 
-  await fireEvent.changeText(screen.getByLabelText('Username or email'), 'test-user');
-  await fireEvent.changeText(screen.getByLabelText('Password'), 'test-password');
-  await fireEvent.press(screen.getByRole('button', { name: 'Log in' }));
+  await renderAt('/');
   await screen.findByText('Hunts nearby');
   await fireEvent.press(await screen.findByRole('button', { name: 'Open hunts' }));
   expect(await screen.findByText('Nearby Hunts')).toBeOnTheScreen();
