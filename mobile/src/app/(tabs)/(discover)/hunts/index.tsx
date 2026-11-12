@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import * as Location from 'expo-location';
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
@@ -33,13 +34,23 @@ export default function NearbyHuntsScreen() {
     }
 
     try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== 'granted') {
+        Alert.alert('Location access required', 'Allow location access to start this hunt.');
+        return;
+      }
+
+      const position = await Location.getCurrentPositionAsync({});
       await beginHunt(session, top.id);
-      router.push(`/hunts/${top.id}`);
-    } catch (caught) {
-      Alert.alert(
-        'Unable to start hunt',
-        caught instanceof ApiError ? caught.message : 'Could not start the hunt.',
+      router.push(
+        `/hunts/${top.id}?startLatitude=${position.coords.latitude}&startLongitude=${position.coords.longitude}`,
       );
+    } catch (caught) {
+      if (caught instanceof ApiError) {
+        Alert.alert('Unable to start hunt', caught.message);
+      } else {
+        Alert.alert('Unable to get location', 'Could not determine your location. The hunt was not started.');
+      }
     }
   };
 

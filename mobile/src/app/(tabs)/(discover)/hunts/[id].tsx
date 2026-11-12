@@ -4,9 +4,9 @@ import { useRef } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { ActiveHuntMap } from '@/components/ActiveHuntMap';
 import { HuntNotFound } from '@/components/HuntNotFound';
 import { HuntThumb } from '@/components/HuntThumb';
-import { MapPlaceholder } from '@/components/MapPlaceholder';
 import { Screen } from '@/components/Screen';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { activeHunt, nearbyHunts, spacing } from '@/constants/theme';
@@ -50,7 +50,11 @@ async function abandonActiveHunt() {
 }
 
 export default function ActiveHuntScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, startLatitude, startLongitude } = useLocalSearchParams<{
+    id: string;
+    startLatitude?: string;
+    startLongitude?: string;
+  }>();
   const hunt = findHunt(id);
   const verificationInProgress = useRef(false);
 
@@ -62,6 +66,14 @@ export default function ActiveHuntScreen() {
       </Screen>
     );
   }
+
+  const startingLocation =
+    startLatitude != null &&
+    startLongitude != null &&
+    Number.isFinite(Number(startLatitude)) &&
+    Number.isFinite(Number(startLongitude))
+      ? { latitude: Number(startLatitude), longitude: Number(startLongitude) }
+      : null;
 
   const checkLocation = async () => {
     if (verificationInProgress.current) return;
@@ -100,7 +112,7 @@ export default function ActiveHuntScreen() {
   return (
     <Screen>
       <ScreenTitle title="Active Hunt" />
-      <MapPlaceholder view="hunt" style={styles.map}>
+      <ActiveHuntMap startingLocation={startingLocation} style={styles.map}>
         <HuntThumb hunt={hunt} style={styles.thumb} />
         <View style={styles.actions}>
           <Button label="Abandon Hunt" variant="secondary" size="large" onPress={confirmAbandon} style={styles.action} />
@@ -111,7 +123,7 @@ export default function ActiveHuntScreen() {
             style={styles.action}
           />
         </View>
-      </MapPlaceholder>
+      </ActiveHuntMap>
     </Screen>
   );
 }
