@@ -6,17 +6,20 @@ import { colors, spacing, tabBar } from '@/constants/theme';
 
 type Props = {
   children: ReactNode;
+  // white: for screens whose cards are cream (Me, User Settings in Figma).
+  background?: 'cream' | 'white';
 };
 
 // Standard screen wrapper: top safe area, cream background, side padding,
 // and enough bottom padding to clear the floating tab bar.
-export function Screen({ children }: Props) {
+export function Screen({ children, background = 'cream' }: Props) {
   const insets = useSafeAreaInsets();
 
   return (
     <View
       style={[
         styles.container,
+        background === 'white' && styles.white,
         {
           paddingTop: insets.top + spacing.md,
           paddingBottom: insets.bottom + tabBar.inset + tabBar.height + spacing.md,
@@ -32,5 +35,8 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: spacing.lg,
     backgroundColor: colors.cream,
+  },
+  white: {
+    backgroundColor: colors.white,
   },
 });

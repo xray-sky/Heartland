@@ -7,6 +7,7 @@ const MOCK_PHOTOS: Record<string, ImageSourcePropType> = {
   'mock/hunt-lighthouse.jpg': require('../../assets/mock/hunt-lighthouse.jpg'),
   'mock/hunt-lighthouse-park.png': require('../../assets/mock/hunt-lighthouse-park.png'),
   'mock/hunt-mural.png': require('../../assets/mock/hunt-mural.png'),
+  'mock/hunt-shoreline.jpg': require('../../assets/mock/hunt-shoreline.jpg'),
 };
 
 // The one place that turns a hunt's photoUri into an image source.

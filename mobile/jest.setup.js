@@ -1,3 +1,8 @@
+// Windows: a shell can start in `c:\...` while paths resolved from disk come back as `C:\...`.
+// Jest keys modules by path, so the mismatch loads React twice ("Invalid hook call" in
+// renderRouter tests). Use the working directory's real casing so both agree.
+process.chdir(require('fs').realpathSync.native(process.cwd()));
+
 // Native-module mocks for gesture handler, reanimated and worklets (official mocks).
 require('react-native-gesture-handler/jestSetup');
 

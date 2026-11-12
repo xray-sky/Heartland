@@ -1,0 +1,190 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { router } from 'expo-router';
+
+import MeScreen from '@/app/(tabs)/me/index';
+import UserSettingsScreen from '@/app/(tabs)/me/settings';
+import { PLACEHOLDER_FOUND_SPOTS } from '@/data/mockProfile';
+import { API_BASE_URL, ApiError, getPostedSpots, type LocationRecord } from '@/lib/api';
+import { clearSession, getSession, setSession } from '@/lib/session';
+
+// Screen-level tests with a mocked router. me-stack.test.tsx covers the same flows
+// through the real routes with renderRouter.
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), replace: jest.fn(), navigate: jest.fn(), back: jest.fn() },
+}));
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+// No network: the Me screen's data call is mocked; everything else in api.ts is real.
+jest.mock('@/lib/api', () => ({ ...jest.requireActual('@/lib/api'), getPostedSpots: jest.fn() }));
+
+const mockGetPostedSpots = getPostedSpots as jest.MockedFunction<typeof getPostedSpots>;
+
+const signedIn = { username: 'tester', sessionId: 'test-session', expires: '2099-01-01T00:00:00Z' };
+
+// What getPostedSpots returns for 'tester': Location JSON, real hearts, no find counts.
+const MY_SPOTS: LocationRecord[] = [
+  { id: 7, name: 'Gas Works', photoUri: 'https://bucket/gas.jpg', hearts: 90, submitter: 'tester' },
+  { id: 9, name: 'Fremont Rocket', photoUri: 'https://bucket/rocket.jpg', hearts: 4, submitter: 'tester' },
+];
+
+function expectStamps(spots: { id: number }[], present: boolean) {
+  for (const spot of spots) {
+    const stamp = screen.queryByTestId(`stamp-${spot.id}`);
+    if (present) {
+      expect(stamp).toBeOnTheScreen();
+    } else {
+      expect(stamp).not.toBeOnTheScreen();
+    }
+  }
+}
+
+async function renderMeLoaded() {
+  await render(<MeScreen />);
+  expect(await screen.findByText('2 spots posted · 94 hearts')).toBeOnTheScreen();
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  setSession(signedIn);
+  mockGetPostedSpots.mockResolvedValue(MY_SPOTS);
+  globalThis.fetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }) as Response);
+});
+afterEach(() => clearSession());
+
+describe('Me screen', () => {
+  it('shows a loading state, then the username and real totals', async () => {
+    // Hold the request open so the loading state can be seen.
+    let finish: (spots: LocationRecord[]) => void = () => {};
+    mockGetPostedSpots.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    await render(<MeScreen />);
+
+    expect(screen.getByRole('heading', { name: 'tester' })).toBeOnTheScreen();
+    expect(screen.getByText('Loading your stamp book...')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Loading')).toBeOnTheScreen();
+
+    await act(async () => finish(MY_SPOTS));
+    expect(await screen.findByText('2 spots posted · 94 hearts')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Loading')).not.toBeOnTheScreen();
+    expect(mockGetPostedSpots).toHaveBeenCalledWith(signedIn);
+  });
+
+  it('Your Spots shows real spots with their hearts and no made-up find counts', async () => {
+    await renderMeLoaded();
+
+    expectStamps(MY_SPOTS, true);
+    expect(screen.getByText('♡ 90')).toBeOnTheScreen();
+    expect(screen.getByText('♡ 4')).toBeOnTheScreen();
+    expect(screen.queryByText(/finds/)).not.toBeOnTheScreen();
+    // 2 stamps + Post a spot, then one empty row.
+    expect(screen.getAllByTestId('stamp-slot-empty')).toHaveLength(3);
+  });
+
+  it('the toggle switches between Your Spots and Your Finds (placeholder)', async () => {
+    await renderMeLoaded();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Your Finds' }));
+    expectStamps(MY_SPOTS, false);
+    expectStamps(PLACEHOLDER_FOUND_SPOTS, true);
+    expect(screen.queryByRole('button', { name: 'Post a spot' })).not.toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Your Spots' }));
+    expectStamps(MY_SPOTS, true);
+    expectStamps(PLACEHOLDER_FOUND_SPOTS, false);
+    expect(screen.getByRole('button', { name: 'Post a spot' })).toBeOnTheScreen();
+  });
+
+  it('shows "0 spots posted" and an empty book for a new player', async () => {
+    mockGetPostedSpots.mockResolvedValue([]);
+    await render(<MeScreen />);
+
+    expect(await screen.findByText('0 spots posted · 0 hearts')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Post a spot' })).toBeOnTheScreen();
+  });
+
+  it('when offline, shows a short error and Try again reloads', async () => {
+    mockGetPostedSpots.mockRejectedValueOnce(new ApiError('Unable to connect to the Heartland server.', 0));
+    await render(<MeScreen />);
+
+    expect(await screen.findByText("Can't reach Heartland. Check your connection.")).toBeOnTheScreen();
+    expect(router.replace).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('2 spots posted · 94 hearts')).toBeOnTheScreen();
+    expect(screen.queryByText("Can't reach Heartland. Check your connection.")).not.toBeOnTheScreen();
+    expect(mockGetPostedSpots).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows a general error for other server failures', async () => {
+    mockGetPostedSpots.mockRejectedValueOnce(new ApiError('boom', 500));
+    await render(<MeScreen />);
+
+    expect(await screen.findByText("Couldn't load your stamp book.")).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeOnTheScreen();
+  });
+
+  it('on a 401 (session expired), clears the session and returns to Login', async () => {
+    mockGetPostedSpots.mockRejectedValueOnce(new ApiError('Session expired for uid 4', 401));
+    await render(<MeScreen />);
+
+    await screen.findByRole('heading');
+    await waitForReplace('/login');
+    expect(getSession()).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeOnTheScreen();
+  });
+
+  it('with no session at all, returns to Login without calling the server', async () => {
+    clearSession();
+    await render(<MeScreen />);
+
+    await waitForReplace('/login');
+    expect(mockGetPostedSpots).not.toHaveBeenCalled();
+  });
+
+  it('the gear opens User Settings and Post a spot opens the Post tab', async () => {
+    await renderMeLoaded();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'User settings' }));
+    expect(router.push).toHaveBeenCalledWith('/me/settings');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Post a spot' }));
+    expect(router.navigate).toHaveBeenCalledWith('/post');
+  });
+});
+
+describe('User Settings screen', () => {
+  it('log out clears the session, calls POST /logout, and returns to Login', async () => {
+    await render(<UserSettingsScreen />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'log out' }));
+
+    expect(getSession()).toBeNull();
+    expect(router.replace).toHaveBeenCalledWith('/login');
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      `${API_BASE_URL}/logout`,
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ session_id: 'test-session' }) }),
+    );
+  });
+
+  it('still logs out locally when the server cannot be reached', async () => {
+    globalThis.fetch = jest.fn(async () => {
+      throw new TypeError('Network request failed');
+    }) as unknown as typeof fetch;
+    await render(<UserSettingsScreen />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'log out' }));
+
+    expect(getSession()).toBeNull();
+    expect(router.replace).toHaveBeenCalledWith('/login');
+  });
+
+  it('the back arrow pops back to Me', async () => {
+    await render(<UserSettingsScreen />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(router.back).toHaveBeenCalled();
+  });
+});
+
+async function waitForReplace(path: string) {
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith(path));
+}

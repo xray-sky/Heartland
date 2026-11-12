@@ -17,6 +17,11 @@ export const colors = {
   // Search-radius fill on the real map, 0x22 ≈ 13%.
   maroonFill: '#9E455422',
   shadowSoft: '#54212B0F',
+  // Stamp book (Me): 0xCC ≈ 80%, 0x99 ≈ 60%, 0x1F ≈ 12%.
+  maroonLabel: '#9E4554CC',
+  maroonDash: '#9E455499',
+  whiteSoft: '#FFFFFF99',
+  shadowStamp: '#54212B1F',
 } as const;
 
 export const fonts = {
@@ -36,6 +41,11 @@ export const fontSizes = {
   meta: 12,
   caption: 11,
   postcardCaption: 10,
+  stampMeta: 9,
+  // "+" in the stamp book's Post a spot slot.
+  stampAdd: 24,
+  // Young Serif labels on the User Settings buttons.
+  settingsButton: 24,
 } as const;
 
 export const fontWeights = {
@@ -96,6 +106,12 @@ export const shadows = {
     blurRadius: 12,
     color: colors.shadowLight,
   },
+  stamp: {
+    offsetX: 0,
+    offsetY: 2,
+    blurRadius: 6,
+    color: colors.shadowStamp,
+  },
 } as const;
 
 export const tabBar = {
@@ -116,6 +132,54 @@ export const button = {
   paddingX: 20,
   paddingY: 10,
   paddingYLarge: 14,
+  // User Settings buttons.
+  heightXl: 57,
+} as const;
+
+// Your Spots / Your Finds switch on Me.
+export const segmentedToggle = {
+  height: 34,
+  gap: 10,
+} as const;
+
+// One stamp in the stamp book (Me). Sizes from the Figma frames.
+export const stamp = {
+  width: 94,
+  height: 128,
+  inset: 7,
+  photo: { width: 80, height: 78 },
+  photoRadius: 1,
+  nameGap: 7,
+  metaGap: 3,
+  // The perforation overlay is 3pt bigger than the stamp on every side.
+  perforationOffset: -3,
+  slotBorderWidth: 1.2,
+} as const;
+
+export const stampBook = {
+  columns: 3,
+  padding: 16,
+  gap: 12,
+  rowGap: 14,
+  columnGap: 12,
+  labelTracking: 1.5,
+  postSlotGap: 2,
+  // Space between the book and the caption under it.
+  captionGap: 10,
+} as const;
+
+// Me header: the gear sits slightly above the username.
+export const profile = {
+  gearTop: 7,
+  sectionGap: 14,
+} as const;
+
+export const userSettings = {
+  // Back arrow's 44pt touch target hangs 11pt into the side padding (Figma: x 13 vs 24).
+  backInset: -11,
+  backSize: 44,
+  listTop: 48,
+  gap: 32,
 } as const;
 
 // Map placeholder. Image/circle sizes and offsets come from the Figma frames.

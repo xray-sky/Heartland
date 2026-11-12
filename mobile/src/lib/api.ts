@@ -84,7 +84,6 @@ export async function beginHunt(session: Session, locationId: number): Promise<B
   } catch {
     throw new ApiError('Unable to connect to the Heartland server.', 0);
   }
-
   let body: (BeginResponse & { message?: unknown }) | null = null;
   try {
     body = (await response.json()) as BeginResponse & { message?: unknown };
@@ -172,6 +171,25 @@ export async function verifyHunt(session: Session, latitude: number, longitude: 
         ? body.message
         : 'Could not verify this location.';
     throw new ApiError(message, response.status);
+  }
+}
+
+// POST /logout { session_id } → 200 {}. The server deletes all of this user's sessions.
+export async function logout(session: Session): Promise<void> {
+  let response: Response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}/logout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ session_id: session.sessionId }),
+    });
+  } catch {
+    throw new ApiError('Unable to connect to the Heartland server.', 0);
+  }
+
+  if (!response.ok) {
+    throw new ApiError('Could not log out on the server.', response.status);
   }
 }
 
@@ -277,6 +295,11 @@ export async function getNearby(
 export type LeaderboardEntry = {
   key: string;
   value: number;
+  id?: number;
+  name?: string;
+  photoUri?: string;
+  hearts?: number;
+  submitter?: string;
 };
 
 export type LeaderboardBoard = 'Most Hearted Locations' | 'Most Successful Hunters';
@@ -349,6 +372,29 @@ export async function getLeaderboard(
   for (const rawLeader of body.leaders) {
     if (typeof rawLeader === 'object' && rawLeader !== null && !Array.isArray(rawLeader)) {
       const record = rawLeader as Record<string, unknown>;
+      const locationId = typeof record.id === 'number' ? record.id : Number(record.id);
+      const locationName = typeof record.name === 'string' ? record.name : '';
+      const locationHearts = typeof record.hearts === 'number' ? record.hearts : Number(record.hearts);
+      const photoUri =
+        typeof record.photoUri === 'string'
+          ? record.photoUri
+          : typeof record.photo_uri === 'string'
+            ? record.photo_uri
+            : typeof record.photoUrl === 'string'
+              ? record.photoUrl
+              : undefined;
+      if (Number.isFinite(locationId) && Number.isFinite(locationHearts) && 'id' in record && 'hearts' in record) {
+        leaders.push({
+          key: locationName.trim() === '' ? 'Untitled spot' : locationName,
+          value: locationHearts,
+          id: locationId,
+          name: locationName,
+          photoUri,
+          hearts: locationHearts,
+          submitter: typeof record.submitter === 'string' ? record.submitter : undefined,
+        });
+        continue;
+      }
       const name =
         typeof record.username === 'string'
           ? record.username
@@ -415,4 +461,40 @@ export async function getLeaderboard(
   }
 
   return leaders;
+}
+
+// Location JSON, as returned by /location, /nearby and the "Most Hearted Locations" board.
+export type LocationRecord = {
+  id: number;
+  name: string;
+  photoUri: string;
+  hearts: number;
+  // Uploader's username.
+  submitter: string;
+};
+
+// Spots posted by the logged-in user, most hearted first.
+// WORKAROUND: no endpoint lists one user's spots yet. "Most Hearted Locations" with limit 0
+// returns every location, so this downloads them all and keeps the user's own. It gets slower
+// as the game grows (the server also loads each location separately). Swap the body for a
+// dedicated endpoint when the backend has one; callers won't need to change.
+export async function getPostedSpots(session: Session): Promise<LocationRecord[]> {
+  const leaders = await getLeaderboard(session, 'Most Hearted Locations', 0);
+  // Case-insensitive: the session keeps the username as typed at login.
+  const me = session.username.toLowerCase();
+
+  const spots: LocationRecord[] = [];
+  for (const leader of leaders) {
+    if (leader.id == null || leader.submitter?.toLowerCase() !== me) {
+      continue;
+    }
+    spots.push({
+      id: leader.id,
+      name: leader.name ?? '',
+      photoUri: leader.photoUri ?? '',
+      hearts: leader.hearts ?? leader.value,
+      submitter: leader.submitter,
+    });
+  }
+  return spots;
 }

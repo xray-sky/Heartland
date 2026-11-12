@@ -1,14 +1,23 @@
-import { Stack } from 'expo-router';
+import { Redirect, Stack } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor, within, type RenderRouterResult } from 'expo-router/testing-library';
 import { Alert, type AlertButton } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { findHunt, huntDisplayName, mockNearbyResponse } from '@/data/mockHunts';
 import { huntPhoto } from '@/lib/huntPhoto';
+import { clearSession, setSession } from '@/lib/session';
 
 // Drives the real routes in src/app through the Discover tab's nested stack.
 // The root layout is swapped for a bare one because the real one waits on font loading.
+// src/app/index.tsx sends everyone to /login without reading the session, so the tests
+// stand in a gate that lets a signed-in player through to the tabs, as login.tsx does.
 let router: RenderRouterResult;
+
+const signedIn = { username: 'tester', sessionId: 'test-session', expires: '2099-01-01T00:00:00Z' };
+
+function SignedInIndex() {
+  return <Redirect href="/(tabs)" />;
+}
 
 function TestRootLayout() {
   return (
@@ -19,10 +28,21 @@ function TestRootLayout() {
 }
 
 async function renderAt(initialUrl: string) {
-  router = await renderRouter({ appDir: 'src/app', overrides: { _layout: TestRootLayout } }, { initialUrl });
+  router = await renderRouter(
+    { appDir: 'src/app', overrides: { _layout: TestRootLayout, index: SignedInIndex } },
+    { initialUrl },
+  );
 }
 
+// Already signed in (see beforeEach), so / goes straight to Discover, which loads POST /nearby.
+// The mock must be in place before rendering because Discover fetches on mount.
 async function openNearbyHunts() {
+  globalThis.fetch = jest.fn(async () => ({
+    ok: true,
+    status: 200,
+    json: async () => mockNearbyResponse,
+  }) as Response) as unknown as typeof fetch;
+
   await renderAt('/');
   globalThis.fetch = jest.fn(async (input: string | URL | Request) => {
     const url = String(input);
@@ -64,6 +84,9 @@ function expectDiscoverTabSelected() {
 }
 
 describe('Discover stack', () => {
+  beforeEach(() => setSession(signedIn));
+  afterEach(() => clearSession());
+
   it('pushes Nearby Hunts inside the Discover tab', async () => {
     await openNearbyHunts();
 
@@ -195,5 +218,15 @@ describe('Discover stack', () => {
     expect(card.getByText(`by ${started.submitter}`)).toBeOnTheScreen();
     expect(card.getByText('Found!')).toBeOnTheScreen();
     expect(card.getByLabelText(`Photo of ${name}`).props.source).toEqual(huntPhoto(started.photoUri));
+  });
+});
+
+describe('Login gate', () => {
+  it('sends a logged-out player from / to Login', async () => {
+    router = await renderRouter({ appDir: 'src/app', overrides: { _layout: TestRootLayout } }, { initialUrl: '/' });
+
+    expect(await screen.findByText('Log in')).toBeOnTheScreen();
+    expect(router.getPathname()).toBe('/login');
+    expect(screen.queryByRole('tab', { name: 'Discover' })).not.toBeOnTheScreen();
   });
 });

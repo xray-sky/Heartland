@@ -33,7 +33,7 @@ public final class LeaderboardController {
 
   private static Map<String, String> initBoards() {
     Map<String, String> bb = new HashMap<>();
-    bb.put("Most Hearted Locations", "mostHeartedUsers");
+    bb.put("Most Hearted Locations", "mostHeartedLocations");
     bb.put("Most Successful Hunters", "mostSuccessfulHunters");
     return bb;
   }
