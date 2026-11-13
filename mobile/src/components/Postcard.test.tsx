@@ -23,6 +23,14 @@ describe('Postcard', () => {
     expect(screen.getByText('128 likes')).toBeOnTheScreen();
   });
 
+  it('shows the spot title from the server', async () => {
+    await render(<Postcard hunt={{ ...hunt, name: 'Hidden bench by Drumheller' }} />);
+
+    expect(screen.getByText('Hidden bench by Drumheller')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Photo of Hidden bench by Drumheller')).toBeOnTheScreen();
+    expect(screen.queryByText('Untitled spot')).toBeNull();
+  });
+
   it('keeps the name to one line', async () => {
     await render(<Postcard hunt={hunt} />);
 

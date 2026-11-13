@@ -1,13 +1,42 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
-import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Image,
+  Keyboard,
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError, submitSpot } from '@/lib/api';
 import { getSession } from '@/lib/session';
+import { clampSpotTitle, isValidSpotTitle, SPOT_TITLE_MAX, spotTitleLength } from '@/lib/spotTitle';
 import { colors, fontSizes, fontWeights, radii, spacing, tabBar } from '@/constants/theme';
+
+// While the keyboard is up it covers the floating tab bar, so the sheet doesn't need
+// to reserve space for it. iOS has "will" events (smoother); Android only "did".
+function useKeyboardVisible(): boolean {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const show = Keyboard.addListener(showEvent, () => setVisible(true));
+    const hide = Keyboard.addListener(hideEvent, () => setVisible(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return visible;
+}
 
 type Coordinates = {
   latitude: number;
@@ -25,6 +54,9 @@ export default function PostScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [posted, setPosted] = useState(false);
+  const [title, setTitle] = useState('');
+  const keyboardVisible = useKeyboardVisible();
+  const titleValid = isValidSpotTitle(title);
 
   const handleCameraPermission = async () => {
     try {
@@ -103,19 +135,26 @@ export default function PostScreen() {
       return;
     }
 
+    if (!isValidSpotTitle(title)) {
+      setError('Name this spot before posting.');
+      return;
+    }
+
     const session = getSession();
     if (!session) {
       setError('Sign in again to post a spot.');
       return;
     }
 
+    Keyboard.dismiss();
     setSubmitting(true);
     setError(null);
     try {
-      await submitSpot(session, capturedPhoto);
+      await submitSpot(session, capturedPhoto, title.trim());
       setCapturedPhoto(null);
       setCoordinates(null);
       setCameraReady(false);
+      setTitle('');
       setPosted(true);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Could not post this spot. Please try again.');
@@ -128,108 +167,144 @@ export default function PostScreen() {
     ?? (posted
       ? 'Your spot was posted.'
       : capturedPhoto
-        ? 'Ready to share this spot with explorers.'
+        ? titleValid
+          ? 'Ready to share this spot with explorers.'
+          : 'Give your spot a name to post it.'
         : 'Capture a photo to continue.');
 
+  const postDisabled = !capturedPhoto || !titleValid || submitting || capturing;
+
   return (
-    <View style={styles.screen}>
-      <View style={[styles.cameraArea, { paddingTop: insets.top + spacing.sm }]}>
-        <View style={styles.header}>
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={styles.screen}>
+      {/* Tapping anywhere outside the input closes the keyboard. Buttons inside still get their taps. */}
+      <Pressable accessible={false} onPress={Keyboard.dismiss} style={styles.screen}>
+        <View style={[styles.cameraArea, { paddingTop: insets.top + spacing.sm }]}>
+          <View style={styles.header}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close camera"
+              onPress={() => router.replace('/(tabs)')}
+              style={styles.closeButton}>
+              <Text style={styles.closeLabel}>×</Text>
+            </Pressable>
+            <Text style={styles.headerTitle}>New spot</Text>
+          </View>
+
+          <View style={styles.locationPill}>
+            <Text style={styles.locationLabel}>
+              {coordinates
+                ? `Location · ${coordinates.latitude.toFixed(3)}, ${coordinates.longitude.toFixed(3)}`
+                : 'Location added when you capture'}
+            </Text>
+          </View>
+
+          <View style={styles.viewfinder}>
+            {capturedPhoto ? (
+              <Image source={{ uri: capturedPhoto }} style={styles.preview} resizeMode="cover" />
+            ) : cameraPermission?.granted ? (
+              <CameraView
+                ref={cameraRef}
+                style={StyleSheet.absoluteFill}
+                facing="back"
+                onCameraReady={() => setCameraReady(true)}
+              />
+            ) : (
+              <View style={styles.permissionPrompt}>
+                <Text style={styles.promptText}>Camera access is needed to photograph a spot.</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void handleCameraPermission()}
+                  style={styles.permissionButton}>
+                  <Text style={styles.permissionButtonLabel}>Enable camera</Text>
+                </Pressable>
+              </View>
+            )}
+          </View>
+
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Close camera"
-            onPress={() => router.replace('/(tabs)')}
-            style={styles.closeButton}>
-            <Text style={styles.closeLabel}>×</Text>
+            accessibilityLabel="Capture spot photo"
+            accessibilityState={{ disabled: !cameraPermission?.granted || !cameraReady || capturing }}
+            disabled={!cameraPermission?.granted || !cameraReady || capturing}
+            onPress={() => void handleCapture()}
+            style={({ pressed }) => [
+              styles.shutter,
+              pressed && styles.pressed,
+              (!cameraPermission?.granted || !cameraReady || capturing) && styles.disabled,
+            ]}>
+            <View style={styles.shutterInner} />
           </Pressable>
-          <Text style={styles.headerTitle}>New spot</Text>
         </View>
 
-        <View style={styles.locationPill}>
-          <Text style={styles.locationLabel}>
-            {coordinates
-              ? `Location · ${coordinates.latitude.toFixed(3)}, ${coordinates.longitude.toFixed(3)}`
-              : 'Location added when you capture'}
+        <View
+          style={[
+            styles.bottomSheet,
+            {
+              paddingBottom: keyboardVisible
+                ? spacing.md
+                : insets.bottom + tabBar.height + tabBar.inset + spacing.sm,
+            },
+          ]}>
+          <Text style={styles.sheetTitle}>Post this spot?</Text>
+          <Text accessibilityLiveRegion="polite" style={[styles.helper, error != null && styles.error]}>
+            {statusMessage}
           </Text>
-        </View>
-
-        <View style={styles.viewfinder}>
-          {capturedPhoto ? (
-            <Image source={{ uri: capturedPhoto }} style={styles.preview} resizeMode="cover" />
-          ) : cameraPermission?.granted ? (
-            <CameraView
-              ref={cameraRef}
-              style={StyleSheet.absoluteFill}
-              facing="back"
-              onCameraReady={() => setCameraReady(true)}
-            />
-          ) : (
-            <View style={styles.permissionPrompt}>
-              <Text style={styles.promptText}>Camera access is needed to photograph a spot.</Text>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => void handleCameraPermission()}
-                style={styles.permissionButton}>
-                <Text style={styles.permissionButtonLabel}>Enable camera</Text>
-              </Pressable>
+          {capturedPhoto != null && (
+            <View style={styles.titleField}>
+              <Text style={styles.titleLabel}>Name this spot</Text>
+              <TextInput
+                accessibilityLabel="Name this spot"
+                testID="spot-title-input"
+                value={title}
+                // Clamp by code points to match Postgres; maxLength would count UTF-16 units.
+                onChangeText={(text) => setTitle(clampSpotTitle(text))}
+                placeholder="e.g. Hidden bench by Drumheller"
+                placeholderTextColor={colors.muted}
+                returnKeyType="done"
+                onSubmitEditing={Keyboard.dismiss}
+                autoCapitalize="sentences"
+                editable={!submitting}
+                style={styles.titleInput}
+              />
+              <Text testID="spot-title-count" style={styles.titleCount}>
+                {spotTitleLength(title)}/{SPOT_TITLE_MAX}
+              </Text>
             </View>
           )}
+          <View style={styles.actions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Retake photo"
+              disabled={!capturedPhoto || submitting || capturing}
+              onPress={handleRetake}
+              style={({ pressed }) => [
+                styles.actionButton,
+                styles.secondaryButton,
+                pressed && styles.pressed,
+                (!capturedPhoto || submitting || capturing) && styles.disabled,
+              ]}>
+              <Text style={styles.secondaryLabel}>Retake</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Post spot"
+              accessibilityState={{ disabled: postDisabled }}
+              disabled={postDisabled}
+              onPress={() => void handleSubmit()}
+              style={({ pressed }) => [
+                styles.actionButton,
+                styles.primaryButton,
+                pressed && styles.pressed,
+                postDisabled && styles.disabled,
+              ]}>
+              <Text style={styles.primaryLabel}>{submitting ? 'Posting…' : 'Post spot'}</Text>
+            </Pressable>
+          </View>
         </View>
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Capture spot photo"
-          accessibilityState={{ disabled: !cameraPermission?.granted || !cameraReady || capturing }}
-          disabled={!cameraPermission?.granted || !cameraReady || capturing}
-          onPress={() => void handleCapture()}
-          style={({ pressed }) => [
-            styles.shutter,
-            pressed && styles.pressed,
-            (!cameraPermission?.granted || !cameraReady || capturing) && styles.disabled,
-          ]}>
-          <View style={styles.shutterInner} />
-        </Pressable>
-      </View>
-
-      <View
-        style={[
-          styles.bottomSheet,
-          { paddingBottom: insets.bottom + tabBar.height + tabBar.inset + spacing.sm },
-        ]}>
-        <Text style={styles.sheetTitle}>Post this spot?</Text>
-        <Text accessibilityLiveRegion="polite" style={[styles.helper, error != null && styles.error]}>
-          {statusMessage}
-        </Text>
-        <View style={styles.actions}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Retake photo"
-            disabled={!capturedPhoto || submitting || capturing}
-            onPress={handleRetake}
-            style={({ pressed }) => [
-              styles.actionButton,
-              styles.secondaryButton,
-              pressed && styles.pressed,
-              (!capturedPhoto || submitting || capturing) && styles.disabled,
-            ]}>
-            <Text style={styles.secondaryLabel}>Retake</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Post spot"
-            disabled={!capturedPhoto || submitting || capturing}
-            onPress={() => void handleSubmit()}
-            style={({ pressed }) => [
-              styles.actionButton,
-              styles.primaryButton,
-              pressed && styles.pressed,
-              (!capturedPhoto || submitting || capturing) && styles.disabled,
-            ]}>
-            <Text style={styles.primaryLabel}>{submitting ? 'Posting…' : 'Post spot'}</Text>
-          </Pressable>
-        </View>
-      </View>
-    </View>
+      </Pressable>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -336,10 +411,9 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     backgroundColor: colors.white,
   },
+  // Sized by its content (it grows when the title field appears); the camera area takes the rest.
   bottomSheet: {
-    height: '38%',
     minHeight: 240,
-    maxHeight: 320,
     paddingTop: 32,
     paddingHorizontal: spacing.lg,
     backgroundColor: colors.white,
@@ -359,6 +433,31 @@ const styles = StyleSheet.create({
   },
   error: {
     color: colors.maroon,
+  },
+  titleField: {
+    marginTop: spacing.md,
+    gap: spacing.xs,
+  },
+  titleLabel: {
+    color: colors.maroonDark,
+    fontSize: fontSizes.small,
+    fontWeight: fontWeights.semibold,
+  },
+  // System font (no fontFamily), per the design system.
+  titleInput: {
+    height: 48,
+    paddingHorizontal: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radii.md,
+    backgroundColor: colors.cream,
+    color: colors.maroonDark,
+    fontSize: fontSizes.message,
+  },
+  titleCount: {
+    alignSelf: 'flex-end',
+    color: colors.muted,
+    fontSize: fontSizes.meta,
   },
   actions: {
     flexDirection: 'row',
