@@ -28,6 +28,8 @@ All methods may additionally return for unspecified error conditions:
 #### Returns
 
 * **200 OK** `{ session_id: [string], expires: [date] }`
+* **401 Unauthorized** `{ message: [string] }`
+         <br>Password requirements not met (currently: at least 6 chars)
 * **409 Conflict** `{ message: [string] }`
          <br>Username already exists
 
@@ -52,6 +54,22 @@ All methods may additionally return for unspecified error conditions:
 * **200 OK** `{ }`
 * **401 Unauthorized** `{ message: [string] }`
          <br>Authentication failure
+
+### /password - change user password
+
+**POST**
+`{ session_id: [string], password: [string] }`
+
+**Note:** user is logged out (existing session token(s) invalidated) on
+successful password change, and must `/login` using new password to obtain
+valid session token.
+
+#### Returns
+
+* **200 OK** `{ }`
+* **401 Unauthorized** `{ message: [string] }`
+         <br>Password requirements not met (currently: at least 8 chars)
+         <br>Authentication failure (as for /login)
 
 ## Gameplay Controller
 

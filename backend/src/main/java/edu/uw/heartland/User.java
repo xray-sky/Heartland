@@ -1,4 +1,6 @@
 // Heartland user class
+//
+// currently hardcoded to bcrypt passwords.
 
 package edu.uw.heartland;
 
@@ -34,6 +36,9 @@ import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder;
 
 public class User {
   private static final Logger logger = LoggerFactory.getLogger(User.class);
+  private static final Integer MIN_PASSWORD_LENGTH = 8;
+  private static final String passwordRejectMessage =
+      "Password must be at least " + MIN_PASSWORD_LENGTH + " characters.";
   private Integer id;
   private String name;
   private String hashAlgo;
@@ -49,12 +54,18 @@ public class User {
    * @param name User's account name.
    * @param password User's tendered password.
    * @return true if creation was successful; otherwise false.
+   * @throws AuthException if the password is not strong enough.
    * @throws DuplicateRecordException in the event there is already a user with the same name.
    * @throws SQLException on database fault.
    */
 
   public static Boolean create(final String name, final String password)
-      throws DuplicateRecordException, SQLException {
+      throws AuthException, DuplicateRecordException, SQLException {
+
+    // password quality enforcement
+    if (!strongPassword(password)) {
+      throw new AuthException(passwordRejectMessage);
+    }
 
     // check availability first; that way we can identify duplicate user
     // separate from some other failure to insert
@@ -399,12 +410,62 @@ public class User {
     update();
   }
 
+  /**
+   * Change a user's password. Can be used to unlock a locked account.
+   *
+   * @param p the new password (plaintext).
+   * @throws AuthException on substandard password.
+   * @throws SQLException on database fault.
+   */
+
+  public void setPassword(final String p) throws AuthException, SQLException {
+    if (!strongPassword(p)) {
+      throw new AuthException(passwordRejectMessage);
+    }
+
+    logger.debug("Resetting password for {} with algorithm {}", name, hashAlgo);
+
+    // set up the encoder based on user's hashAlgo
+    PasswordEncoder encoder;
+    switch (hashAlgo) {
+      case "BCrypt":
+        encoder = bcrypt();
+        break;
+      case "PBKDF2":
+        encoder = pbkdf2();
+        break;
+      default:
+        // any other algo represents a locked account
+        // don't enforce here, allow the reset
+        logger.debug("Unlocking {} account (=> BCrypt)}", name);
+        encoder = bcrypt();
+    }
+
+    passwordHash = encoder.encode(p);
+    update();
+  }
+
   private static BCryptPasswordEncoder bcrypt() {
     return new BCryptPasswordEncoder(); // default 10
   }
 
   private static Pbkdf2PasswordEncoder pbkdf2() {
     return Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8();
+  }
+
+  // password quality checker
+  // so far, the only requirements are that it be at least 8 characters.
+
+  private static Boolean strongPassword(final String p) {
+    if (p == null) {
+      return false;
+    }
+
+    if (p.length() < MIN_PASSWORD_LENGTH) {
+      return false;
+    }
+
+    return true;
   }
 
   // persist current object state to database
