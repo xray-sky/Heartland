@@ -1,16 +1,24 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { PLACEHOLDER_FOUND_SPOTS, type ProfileSpot } from '@/data/mockProfile';
-import { ApiError, getPostedSpots } from '@/lib/api';
+import { ApiError, getPostedSpots, type Hunt } from '@/lib/api';
 import { getSession } from '@/lib/session';
+
+// A spot as a stamp in the Me stamp book.
+export type ProfileSpot = Hunt & {
+  // No endpoint returns how many players found a spot yet, so real spots leave this out.
+  // Shown as "· 12 finds" when present.
+  finds?: number;
+};
 
 export type Profile = {
   username: string;
-  // Real: the user's posted spots with their real hearts (no find counts yet).
+  // The user's posted spots with their real hearts.
   posted: ProfileSpot[];
-  // PLACEHOLDER: see data/mockProfile.ts.
+  // Spots the user has found. Always empty for now: main has no endpoint that lists a
+  // user's finds (/history is on Ray's qrst/api_user_profile branch).
   found: ProfileSpot[];
-  // Real: sum of hearts across the user's posted spots.
+  // Sum of hearts across the user's posted spots.
   totalHearts: number;
 };
 
@@ -31,7 +39,7 @@ export async function loadProfile(): Promise<Profile> {
   const totalHearts = posted.reduce((sum, spot) => sum + spot.hearts, 0);
 
   // No "who am I" endpoint exists; the app keeps the username typed at login.
-  return { username: session.username, posted, found: PLACEHOLDER_FOUND_SPOTS, totalHearts };
+  return { username: session.username, posted, found: [], totalHearts };
 }
 
 function toErrorState(cause: unknown): ProfileState {
@@ -44,25 +52,55 @@ function toErrorState(cause: unknown): ProfileState {
   return { status: 'error', message: "Couldn't load your stamp book.", unauthorized: false };
 }
 
+// Mounted Me screens, so other screens can ask them to reload.
+const reloaders = new Set<() => void>();
+
+// Call after something changes the user's spots (e.g. a successful post). A mounted Me screen
+// reloads straight away; one that isn't mounted yet loads fresh data when it first opens.
+export function refreshProfile(): void {
+  reloaders.forEach((reload) => reload());
+}
+
 export function useProfile() {
   const [state, setState] = useState<ProfileState>({ status: 'loading' });
-  // Bumped by retry() to run the load again.
-  const [attempt, setAttempt] = useState(0);
+  // Only the newest request may update the screen; bumped on unmount to drop late replies.
+  const latest = useRef(0);
+
+  const load = useCallback(() => {
+    const request = ++latest.current;
+    loadProfile()
+      .then((profile) => {
+        if (request === latest.current) {
+          setState({ status: 'ready', profile });
+        }
+      })
+      .catch((cause: unknown) => {
+        if (request !== latest.current) {
+          return;
+        }
+        const next = toErrorState(cause);
+        // A failed background refresh keeps the stamps already on screen, unless the session is gone.
+        setState((previous) =>
+          previous.status === 'ready' && next.status === 'error' && !next.unauthorized ? previous : next,
+        );
+      });
+  }, []);
+
+  // Tabs stay mounted, so load every time Me comes into focus, not just the first time.
+  useFocusEffect(load);
 
   useEffect(() => {
-    let active = true;
-    loadProfile()
-      .then((profile) => active && setState({ status: 'ready', profile }))
-      .catch((cause: unknown) => active && setState(toErrorState(cause)));
+    reloaders.add(load);
     return () => {
-      active = false;
+      reloaders.delete(load);
+      latest.current++;
     };
-  }, [attempt]);
+  }, [load]);
 
   const retry = useCallback(() => {
     setState({ status: 'loading' });
-    setAttempt((n) => n + 1);
-  }, []);
+    load();
+  }, [load]);
 
   // Known locally, so the title can show while the spots load.
   const username = getSession()?.username ?? '';

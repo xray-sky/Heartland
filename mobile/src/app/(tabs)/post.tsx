@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, submitSpot } from '@/lib/api';
 import { handleUnauthorized } from '@/lib/authRedirect';
 import { getSession } from '@/lib/session';
+import { refreshProfile } from '@/lib/useProfile';
 import { colors, fontSizes, fontWeights, radii, spacing, tabBar } from '@/constants/theme';
 
 type Coordinates = {
@@ -114,6 +115,8 @@ export default function PostScreen() {
     setError(null);
     try {
       await submitSpot(session, capturedPhoto);
+      // So Your Spots on the Me tab includes the new spot.
+      refreshProfile();
       setCapturedPhoto(null);
       setCoordinates(null);
       setCameraReady(false);

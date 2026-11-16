@@ -3,17 +3,38 @@ import { fireEvent, renderRouter, screen, waitFor, type RenderRouterResult } fro
 import { Alert } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { PLACEHOLDER_FOUND_SPOTS } from '@/data/mockProfile';
-import { API_BASE_URL, getPostedSpots, type Hunt } from '@/lib/api';
+import { API_BASE_URL, getPostedSpots, submitSpot, type Hunt } from '@/lib/api';
 import { clearSession, getSession, setSession } from '@/lib/session';
 
 // Drives the real routes in src/app through the Me tab's stack (Me → User Settings).
 // The root layout is swapped for a bare one because the real one waits on font loading.
 let router: RenderRouterResult;
 
-// No network: the Me screen's data call is mocked; everything else in api.ts is real.
-jest.mock('@/lib/api', () => ({ ...jest.requireActual('@/lib/api'), getPostedSpots: jest.fn() }));
+// No network: the Me screen's data call and the Post upload are mocked; the rest of api.ts is real.
+jest.mock('@/lib/api', () => ({
+  ...jest.requireActual('@/lib/api'),
+  getPostedSpots: jest.fn(),
+  submitSpot: jest.fn(async () => {}),
+}));
 const mockGetPostedSpots = getPostedSpots as jest.MockedFunction<typeof getPostedSpots>;
+
+// The Post tab's camera: permission granted, ready at once, and every shot is the same file.
+jest.mock('expo-camera', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  const CameraView = React.forwardRef(function CameraView(props: { onCameraReady?: () => void }, ref: unknown) {
+    React.useImperativeHandle(ref, () => ({ takePictureAsync: async () => ({ uri: 'file:///new-spot.jpg' }) }));
+    React.useEffect(() => props.onCameraReady?.(), []);
+    return React.createElement(View, { testID: 'camera' });
+  });
+  return { CameraView, useCameraPermissions: () => [{ granted: true, canAskAgain: true }, jest.fn()] };
+});
+// Same as jest.setup.js, plus the Accuracy enum the Post screen reads.
+jest.mock('expo-location', () => ({
+  Accuracy: { High: 4 },
+  requestForegroundPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
+  getCurrentPositionAsync: jest.fn(async () => ({ coords: { latitude: 47.6553, longitude: -122.3035 } })),
+}));
 
 const MY_SPOTS: Hunt[] = [
   { id: 7, name: 'Gas Works', photoUri: 'https://bucket/gas.jpg', hearts: 90, submitter: 'tester' },
@@ -57,6 +78,7 @@ function expectStamps(spots: { id: number }[]) {
 
 describe('Me stack', () => {
   beforeEach(() => {
+    jest.clearAllMocks();
     setSession(signedIn);
     mockGetPostedSpots.mockResolvedValue(MY_SPOTS);
     globalThis.fetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }) as Response);
@@ -78,16 +100,26 @@ describe('Me stack', () => {
     await openMe();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Your Finds' }));
-    expectStamps(PLACEHOLDER_FOUND_SPOTS);
     for (const spot of MY_SPOTS) {
       expect(screen.queryByTestId(`stamp-${spot.id}`)).not.toBeOnTheScreen();
     }
+    expect(screen.getByText('No finds yet')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Post a spot' })).not.toBeOnTheScreen();
-    expect(screen.getAllByTestId('stamp-slot-empty')).toHaveLength(5);
+    // No finds: two empty rows.
+    expect(screen.getAllByTestId('stamp-slot-empty')).toHaveLength(6);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Your Spots' }));
     expectStamps(MY_SPOTS);
     expect(screen.getByRole('button', { name: 'Post a spot' })).toBeOnTheScreen();
+  });
+
+  it('Find a hunt on an empty Your Finds opens Discover', async () => {
+    await openMe();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Your Finds' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Find a hunt' }));
+
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Discover' }).props.accessibilityState).toEqual({ selected: true }));
   });
 
   it('Post a spot opens the Post tab', async () => {
@@ -95,6 +127,43 @@ describe('Me stack', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Post a spot' }));
     await waitFor(() => expect(router.getPathname()).toBe('/post'));
+  });
+
+  it('reloads every time the Me tab comes back into focus', async () => {
+    await openMe();
+    expect(mockGetPostedSpots).toHaveBeenCalledTimes(1);
+
+    // Someone hearts a spot while the player is on another tab.
+    mockGetPostedSpots.mockResolvedValue([{ ...MY_SPOTS[0], hearts: 91 }, MY_SPOTS[1]]);
+    await fireEvent.press(screen.getByRole('tab', { name: 'Ranks' }));
+    await fireEvent.press(screen.getByRole('tab', { name: 'Me' }));
+
+    expect(await screen.findByText('2 spots posted · 95 hearts')).toBeOnTheScreen();
+    expect(mockGetPostedSpots).toHaveBeenCalledTimes(2);
+  });
+
+  it('after a successful post, opening the Me tab shows the new spot', async () => {
+    // Me has already been visited, so it is mounted with the old list.
+    await openMe();
+
+    // The server includes the new spot from now on (0 hearts, untitled: /submit sends no name).
+    const newSpot: Hunt = { id: 12, name: '', photoUri: './photos/tester_1_spot.jpg', hearts: 0, submitter: 'tester' };
+    mockGetPostedSpots.mockResolvedValue([...MY_SPOTS, newSpot]);
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Post' }));
+    const capture = await screen.findByRole('button', { name: 'Capture spot photo' });
+    await waitFor(() => expect(capture).toBeEnabled());
+    await fireEvent.press(capture);
+    const post = screen.getByRole('button', { name: 'Post spot' });
+    await waitFor(() => expect(post).toBeEnabled());
+    await fireEvent.press(post);
+    expect(await screen.findByText('Your spot was posted.')).toBeOnTheScreen();
+    expect(submitSpot).toHaveBeenCalledWith(signedIn, 'file:///new-spot.jpg');
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Me' }));
+    expect(await screen.findByText('3 spots posted · 94 hearts')).toBeOnTheScreen();
+    expect(screen.getByTestId('stamp-12')).toBeOnTheScreen();
+    expect(screen.getByText('Untitled spot')).toBeOnTheScreen();
   });
 
   it('the gear opens User Settings inside the Me tab, and Back returns to Me', async () => {

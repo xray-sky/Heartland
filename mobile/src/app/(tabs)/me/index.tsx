@@ -7,7 +7,7 @@ import { Button } from '@/components/Button';
 import { Screen } from '@/components/Screen';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { SegmentedToggle, type SegmentedOption } from '@/components/SegmentedToggle';
-import { StampBook } from '@/components/StampBook';
+import { StampBook, type StampBookEmpty } from '@/components/StampBook';
 import { gearInner, gearOuter } from '@/constants/figmaSvgs';
 import { colors, fontSizes, profile as layout, radii, spacing, stampBook } from '@/constants/theme';
 import { redirectToLogin } from '@/lib/authRedirect';
@@ -19,6 +19,16 @@ const VIEWS: readonly SegmentedOption<ProfileView>[] = [
   { value: 'spots', label: 'Your Spots' },
   { value: 'finds', label: 'Your Finds' },
 ];
+
+const NO_SPOTS: StampBookEmpty = {
+  title: 'No spots yet',
+  hint: 'Post a spot and it becomes your first stamp.',
+};
+
+const NO_FINDS: StampBookEmpty = {
+  title: 'No finds yet',
+  hint: 'Start a hunt from Discover. Every spot you find lands here.',
+};
 
 function statsLine({ posted, totalHearts }: Profile): string {
   const spots = posted.length === 1 ? 'spot' : 'spots';
@@ -88,10 +98,16 @@ export default function MeScreen() {
               key="spots"
               spots={profile.posted}
               onPostSpot={() => router.navigate('/post')}
+              empty={NO_SPOTS}
               style={styles.book}
             />
           ) : (
-            <StampBook key="finds" spots={profile.found} style={styles.book} />
+            <StampBook
+              key="finds"
+              spots={profile.found}
+              empty={{ ...NO_FINDS, action: { label: 'Find a hunt', onPress: () => router.navigate('/(tabs)') } }}
+              style={styles.book}
+            />
           ))}
 
         <Text style={styles.caption}>Each spot you post and find becomes a stamp in your book.</Text>

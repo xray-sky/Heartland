@@ -4,7 +4,7 @@ import { SvgXml } from 'react-native-svg';
 import { stampPerforation } from '@/constants/figmaSvgs';
 import { colors, fontSizes, fontWeights, shadows, stamp } from '@/constants/theme';
 import { huntDisplayName } from '@/data/mockHunts';
-import type { ProfileSpot } from '@/data/mockProfile';
+import type { ProfileSpot } from '@/lib/useProfile';
 import { huntPhoto } from '@/lib/huntPhoto';
 
 type Props = {

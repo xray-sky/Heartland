@@ -3,14 +3,16 @@ import { router } from 'expo-router';
 
 import MeScreen from '@/app/(tabs)/me/index';
 import UserSettingsScreen from '@/app/(tabs)/me/settings';
-import { PLACEHOLDER_FOUND_SPOTS } from '@/data/mockProfile';
 import { API_BASE_URL, ApiError, getPostedSpots, type Hunt } from '@/lib/api';
 import { clearSession, getSession, setSession } from '@/lib/session';
+import { refreshProfile } from '@/lib/useProfile';
 
 // Screen-level tests with a mocked router. me-stack.test.tsx covers the same flows
 // through the real routes with renderRouter.
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), navigate: jest.fn(), back: jest.fn() },
+  // Rendered on its own, the screen is "focused" once, on mount.
+  useFocusEffect: (effect: () => void) => require('react').useEffect(() => effect(), [effect]),
 }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 // No network: the Me screen's data call is mocked; everything else in api.ts is real.
@@ -78,26 +80,64 @@ describe('Me screen', () => {
     expect(screen.getAllByTestId('stamp-slot-empty')).toHaveLength(3);
   });
 
-  it('the toggle switches between Your Spots and Your Finds (placeholder)', async () => {
+  it('the toggle switches between Your Spots and Your Finds', async () => {
     await renderMeLoaded();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Your Finds' }));
     expectStamps(MY_SPOTS, false);
-    expectStamps(PLACEHOLDER_FOUND_SPOTS, true);
     expect(screen.queryByRole('button', { name: 'Post a spot' })).not.toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Your Spots' }));
     expectStamps(MY_SPOTS, true);
-    expectStamps(PLACEHOLDER_FOUND_SPOTS, false);
     expect(screen.getByRole('button', { name: 'Post a spot' })).toBeOnTheScreen();
   });
 
-  it('shows "0 spots posted" and an empty book for a new player', async () => {
+  it('Your Spots has no empty-state message once the player has spots', async () => {
+    await renderMeLoaded();
+
+    expect(screen.queryByText('No spots yet')).not.toBeOnTheScreen();
+  });
+
+  it('Your Finds says "No finds yet" (no made-up spot) and links to Discover', async () => {
+    await renderMeLoaded();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Your Finds' }));
+
+    expect(screen.getByRole('heading', { name: 'No finds yet' })).toBeOnTheScreen();
+    expect(screen.queryByTestId(/^stamp-\d+$/)).not.toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Find a hunt' }));
+    expect(router.navigate).toHaveBeenCalledWith('/(tabs)');
+  });
+
+  it('shows "0 spots posted", "No spots yet" and the Post slot for a new player', async () => {
     mockGetPostedSpots.mockResolvedValue([]);
     await render(<MeScreen />);
 
     expect(await screen.findByText('0 spots posted · 0 hearts')).toBeOnTheScreen();
+    expect(screen.getByRole('heading', { name: 'No spots yet' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Post a spot' })).toBeOnTheScreen();
+  });
+
+  it('refreshProfile() reloads a mounted Me screen', async () => {
+    await renderMeLoaded();
+    const newSpot: Hunt = { id: 12, name: '', photoUri: '', hearts: 0, submitter: 'tester' };
+    mockGetPostedSpots.mockResolvedValue([...MY_SPOTS, newSpot]);
+
+    await act(async () => refreshProfile());
+
+    expect(await screen.findByText('3 spots posted · 94 hearts')).toBeOnTheScreen();
+    expect(screen.getByTestId('stamp-12')).toBeOnTheScreen();
+  });
+
+  it('keeps the stamps on screen when a background refresh fails', async () => {
+    await renderMeLoaded();
+    mockGetPostedSpots.mockRejectedValueOnce(new ApiError('Unable to connect to the Heartland server.', 0));
+
+    await act(async () => refreshProfile());
+
+    expect(screen.getByText('2 spots posted · 94 hearts')).toBeOnTheScreen();
+    expectStamps(MY_SPOTS, true);
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeOnTheScreen();
   });
 
   it('when offline, shows a short error and Try again reloads', async () => {

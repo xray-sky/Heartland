@@ -1,13 +1,23 @@
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { Button } from '@/components/Button';
 import { Stamp } from '@/components/Stamp';
-import { colors, fontSizes, fontWeights, radii, stamp, stampBook } from '@/constants/theme';
-import type { ProfileSpot } from '@/data/mockProfile';
+import { colors, fontSizes, fontWeights, fonts, radii, spacing, stamp, stampBook } from '@/constants/theme';
+import type { ProfileSpot } from '@/lib/useProfile';
+
+// Shown inside the book, above the slots, while it has no stamps.
+export type StampBookEmpty = {
+  title: string;
+  hint: string;
+  // Optional button under the hint, e.g. "Find a hunt".
+  action?: { label: string; onPress: () => void };
+};
 
 type Props = {
   spots: ProfileSpot[];
   // Adds a dashed "+ Post a spot" slot after the stamps.
   onPostSpot?: () => void;
+  empty?: StampBookEmpty;
   page?: number;
   style?: StyleProp<ViewStyle>;
 };
@@ -18,13 +28,24 @@ export function slotCount(filled: number): number {
   return rows * stampBook.columns;
 }
 
-export function StampBook({ spots, onPostSpot, page = 1, style }: Props) {
+export function StampBook({ spots, onPostSpot, empty: emptyState, page = 1, style }: Props) {
   const filled = spots.length + (onPostSpot ? 1 : 0);
   const empty = slotCount(filled) - filled;
 
   return (
     <View style={[styles.book, style]}>
       <Text style={styles.label}>{`STAMP BOOK · PAGE ${page}`}</Text>
+      {spots.length === 0 && emptyState != null && (
+        <View testID="stamp-book-empty" style={styles.emptyState}>
+          <Text role="heading" style={styles.emptyTitle}>
+            {emptyState.title}
+          </Text>
+          <Text style={styles.emptyHint}>{emptyState.hint}</Text>
+          {emptyState.action != null && (
+            <Button label={emptyState.action.label} variant="secondary" onPress={emptyState.action.onPress} />
+          )}
+        </View>
+      )}
       <View style={styles.grid}>
         {spots.map((spot) => (
           <Stamp key={spot.id} spot={spot} />
@@ -62,6 +83,21 @@ const styles = StyleSheet.create({
     fontWeight: fontWeights.semibold,
     letterSpacing: stampBook.labelTracking,
     color: colors.maroonLabel,
+  },
+  emptyState: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+  },
+  emptyTitle: {
+    fontFamily: fonts.heading,
+    fontSize: fontSizes.section,
+    color: colors.maroonDark,
+  },
+  emptyHint: {
+    fontSize: fontSizes.body,
+    color: colors.muted,
+    textAlign: 'center',
   },
   grid: {
     flexDirection: 'row',

@@ -373,7 +373,11 @@ export async function getSpotLeaderboard(session: Session, limit = 10): Promise<
 // Swap the body for a dedicated endpoint when the backend has one; callers won't change.
 export async function getPostedSpots(session: Session): Promise<Hunt[]> {
   const spots = await getSpotLeaderboard(session, 0);
-  // Case-insensitive: the session keeps the username as typed at login.
-  const me = session.username.toLowerCase();
-  return spots.filter((spot) => spot.submitter.toLowerCase() === me);
+  return spots.filter((spot) => sameUsername(spot.submitter, session.username));
+}
+
+// The session keeps the username as typed at login (trimmed). Compare ignoring case and
+// surrounding spaces so harmless differences can't hide a user's own spots.
+export function sameUsername(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
