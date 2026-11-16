@@ -237,6 +237,8 @@ public class Search {
 
   public static List<Search> trophies(final Integer uid)
       throws NoRecordException, SQLException {
+    // TODO: change this to a single DB query; the TCP connection overhead for RDS
+    // is very high. At the moment nothing calls this method so it's not a priority.
     List<Search> trophies = new ArrayList<>();
     for (Integer l : Search.trophyLocations(uid)) {
       trophies.add(new Search(uid, l));
