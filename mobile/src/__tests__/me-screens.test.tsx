@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 
 import MeScreen from '@/app/(tabs)/me/index';
 import UserSettingsScreen from '@/app/(tabs)/me/settings';
+import { colors } from '@/constants/theme';
 import { API_BASE_URL, ApiError, getPostedSpots, type Hunt } from '@/lib/api';
 import { clearSession, getSession, setSession } from '@/lib/session';
 import { refreshProfile } from '@/lib/useProfile';
@@ -51,6 +52,18 @@ beforeEach(() => {
   globalThis.fetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }) as Response);
 });
 afterEach(() => clearSession());
+
+describe('creamDeep background', () => {
+  it('Me sits on colors.creamDeep', async () => {
+    await renderMeLoaded();
+    expect(screen.root).toHaveStyle({ backgroundColor: colors.creamDeep });
+  });
+
+  it('User Settings sits on colors.creamDeep', async () => {
+    await render(<UserSettingsScreen />);
+    expect(screen.root).toHaveStyle({ backgroundColor: colors.creamDeep });
+  });
+});
 
 describe('Me screen', () => {
   it('shows a loading state, then the username and real totals', async () => {

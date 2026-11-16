@@ -70,7 +70,7 @@ export default function MeScreen() {
     profile != null ? statsLine(profile) : state.status === 'loading' ? 'Loading your stamp book...' : undefined;
 
   return (
-    <Screen>
+    <Screen background="creamDeep">
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <View style={styles.title}>
