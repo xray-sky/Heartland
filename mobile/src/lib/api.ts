@@ -356,18 +356,29 @@ export async function getHunterLeaderboard(session: Session, limit = 10): Promis
 }
 
 // "Most Hearted Locations": spots (Location JSON), most hearted first.
+//
+// Rows that aren't spots (no id or photoUri) are skipped rather than failing the whole board:
+// the live server has been seen sending { username, score } rows here, which then gives [].
+// Only real failures throw: network, non-200 status, or a body that isn't { leaders: [...] }.
 export async function getSpotLeaderboard(session: Session, limit = 10): Promise<Hunt[]> {
   const rows = await getBoard(session, 'Most Hearted Locations', limit);
-  return rows.map((row) => {
-    const hunt = parseHunt(row);
-    if (hunt == null) {
-      throw invalid('leaderboard');
+
+  const spots: Hunt[] = [];
+  for (const row of rows) {
+    const hunt = isRecord(row) && typeof row.photoUri === 'string' ? parseHunt(row) : null;
+    if (hunt != null) {
+      spots.push(hunt);
     }
-    return hunt;
-  });
+  }
+
+  const skipped = rows.length - spots.length;
+  if (skipped > 0 && __DEV__) {
+    console.warn(`[api] getSpotLeaderboard skipped ${skipped} of ${rows.length} rows that aren't spots.`);
+  }
+  return spots;
 }
 
-// Spots posted by the logged-in user, most hearted first.
+// Spots posted by the logged-in user, most hearted first. [] when the board has no spot rows.
 // WORKAROUND: no endpoint on main lists one user's spots. "Most Hearted Locations" with
 // limit 0 returns every location, so this downloads them all and keeps the user's own.
 // Swap the body for a dedicated endpoint when the backend has one; callers won't change.

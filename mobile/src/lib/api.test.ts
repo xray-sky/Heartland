@@ -282,20 +282,72 @@ describe('leaderboards', () => {
     expect(sentBody(fetchMock)).toMatchObject({ board_name: 'Most Hearted Locations', limit: '5' });
   });
 
-  it('turns a missing name or photo into an empty string', async () => {
-    mockFetch(200, { leaders: [{ id: 1, name: null, photoUri: null, hearts: 0, submitter: 'tester' }] });
+  it('turns a missing name into an empty string', async () => {
+    mockFetch(200, { leaders: [{ id: 1, name: null, photoUri: 'a.jpg', hearts: 0, submitter: 'tester' }] });
 
     expect(await getSpotLeaderboard(session)).toEqual([
-      { id: 1, name: '', photoUri: '', hearts: 0, submitter: 'tester' },
+      { id: 1, name: '', photoUri: 'a.jpg', hearts: 0, submitter: 'tester' },
     ]);
   });
 
-  it('rejects rows in the wrong shape', async () => {
-    mockFetch(200, { leaders: [{ username: 'maya_r', score: 12 }] });
+  describe('rows that are not spots', () => {
+    let warn: jest.SpyInstance;
+    beforeEach(() => {
+      warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    });
+    afterEach(() => warn.mockRestore());
+
+    it('gives an empty list (not an error) for { username, score } rows, as the live server sends', async () => {
+      mockFetch(200, { leaders: [{ username: 'maya_r', score: 12 }, { username: 'tester', score: 3 }] });
+
+      expect(await getSpotLeaderboard(session)).toEqual([]);
+    });
+
+    it('skips rows missing id or photoUri and keeps the rest', async () => {
+      mockFetch(200, {
+        leaders: [
+          ALL_LOCATIONS[0],
+          { name: 'No id', photoUri: 'x.jpg', hearts: 1, submitter: 'tester' },
+          { id: 2, name: 'No photo', photoUri: null, hearts: 1, submitter: 'tester' },
+          ALL_LOCATIONS[1],
+        ],
+      });
+
+      expect(await getSpotLeaderboard(session)).toEqual([ALL_LOCATIONS[0], ALL_LOCATIONS[1]]);
+    });
+
+    it('warns once with the number of skipped rows', async () => {
+      mockFetch(200, { leaders: [ALL_LOCATIONS[0], { username: 'a', score: 1 }, { username: 'b', score: 2 }] });
+
+      await getSpotLeaderboard(session);
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toContain('skipped 2 of 3 rows');
+    });
+
+    it("doesn't warn when every row is a spot", async () => {
+      mockFetch(200, { leaders: ALL_LOCATIONS });
+
+      await getSpotLeaderboard(session);
+
+      expect(warn).not.toHaveBeenCalled();
+    });
+  });
+
+  it('still fails for a body without a leaders array, a non-200, or the network', async () => {
+    mockFetch(200, { leaders: { maya_r: 12 } });
     await expect(getSpotLeaderboard(session)).rejects.toMatchObject({
       message: 'The server returned an invalid leaderboard response.',
     });
 
+    mockFetch(500, { message: 'boom' });
+    await expect(getSpotLeaderboard(session)).rejects.toMatchObject({ status: 500 });
+
+    mockNetworkFailure();
+    await expect(getSpotLeaderboard(session)).rejects.toMatchObject({ status: 0 });
+  });
+
+  it('keeps the hunters board strict', async () => {
     mockFetch(200, { leaders: { maya_r: 12 } });
     await expect(getHunterLeaderboard(session)).rejects.toMatchObject({
       message: 'The server returned an invalid leaderboard response.',
@@ -344,6 +396,14 @@ describe('getPostedSpots', () => {
     mockFetch(200, { leaders: [] });
 
     expect(await getPostedSpots(session)).toEqual([]);
+  });
+
+  it('returns an empty list (not an error) when the board has no spot rows', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mockFetch(200, { leaders: [{ username: 'tester', score: 312 }] });
+
+    expect(await getPostedSpots(session)).toEqual([]);
+    warn.mockRestore();
   });
 
   it('passes a 401 through as an ApiError', async () => {
