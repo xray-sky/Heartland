@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Button } from '@/components/Button';
 import { Screen } from '@/components/Screen';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { colors, fontSizes, fontWeights, fonts, radii, shadows, spacing } from '@/constants/theme';
@@ -81,51 +82,108 @@ function LeaderboardRow({ row, rank, board }: { row: RowData; rank: number; boar
   );
 }
 
+// Each board loads, fails and retries on its own.
+type BoardState =
+  | { status: 'loading' }
+  | { status: 'ready'; rows: RowData[] }
+  | { status: 'error'; message: string };
+
+const BOARD_DEPTH = 5;
+
+const EMPTY_MESSAGE: Record<Board, string> = {
+  explorers: 'No explorers ranked yet.',
+  spots: 'No spots ranked yet.',
+};
+
+const SIGNED_OUT_MESSAGE = 'Log in to view the leaderboard.';
+const SIGNED_OUT: BoardState = { status: 'error', message: SIGNED_OUT_MESSAGE };
+
+async function fetchBoard(board: Board): Promise<RowData[]> {
+  const session = getSession();
+  if (session == null) {
+    throw new Error(SIGNED_OUT_MESSAGE);
+  }
+  return board === 'spots'
+    ? (await getSpotLeaderboard(session, BOARD_DEPTH)).map(spotRow)
+    : (await getHunterLeaderboard(session, BOARD_DEPTH)).map(hunterRow);
+}
+
+function settle(result: PromiseSettledResult<RowData[]>): BoardState {
+  if (result.status === 'fulfilled') {
+    return { status: 'ready', rows: result.value };
+  }
+  const cause: unknown = result.reason;
+  return { status: 'error', message: cause instanceof Error ? cause.message : 'Could not load the leaderboard.' };
+}
+
+function BoardContent({ board, state, onRetry }: { board: Board; state: BoardState; onRetry: () => void }) {
+  if (state.status === 'loading') {
+    return <ActivityIndicator accessibilityLabel="Loading leaderboard" color={colors.maroon} style={styles.loading} />;
+  }
+  if (state.status === 'error') {
+    return (
+      <View role="alert" style={styles.errorBox}>
+        <Text style={styles.status}>{state.message}</Text>
+        <Button label="Retry" variant="secondary" onPress={onRetry} />
+      </View>
+    );
+  }
+  if (state.rows.length === 0) {
+    return <Text style={styles.empty}>{EMPTY_MESSAGE[board]}</Text>;
+  }
+  return (
+    <>
+      {state.rows.map((row, index) => (
+        <LeaderboardRow key={row.key} row={row} rank={index + 1} board={board} />
+      ))}
+    </>
+  );
+}
+
 export default function RanksScreen() {
-  const [spots, setSpots] = useState<RowData[]>([]);
-  const [hunters, setHunters] = useState<RowData[]>([]);
+  const signedIn = getSession() != null;
+  const [boards, setBoards] = useState<Record<Board, BoardState>>(() =>
+    signedIn
+      ? { explorers: { status: 'loading' }, spots: { status: 'loading' } }
+      : { explorers: SIGNED_OUT, spots: SIGNED_OUT },
+  );
   const [board, setBoard] = useState<Board>('explorers');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // Cleared on unmount so late replies are dropped.
+  const mounted = useRef(true);
+
+  const apply = useCallback((which: Board, result: PromiseSettledResult<RowData[]>) => {
+    if (!mounted.current) return;
+    if (result.status === 'rejected' && handleUnauthorized(result.reason)) return;
+    setBoards((current) => ({ ...current, [which]: settle(result) }));
+  }, []);
 
   useEffect(() => {
-    const session = getSession();
-    if (session == null) {
-      setError('Log in to view the leaderboard.');
-      setLoading(false);
-      return;
-    }
-
-    let active = true;
-    Promise.all([getSpotLeaderboard(session, 5), getHunterLeaderboard(session, 5)])
-      .then(([spotLeaders, hunterLeaders]) => {
-        if (!active) return;
-        setSpots(spotLeaders.map(spotRow));
-        setHunters(hunterLeaders.map(hunterRow));
-        setError(null);
-      })
-      .catch((cause: unknown) => {
-        if (!active || handleUnauthorized(cause)) return;
-        setError(cause instanceof Error ? cause.message : 'Could not load the leaderboard.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+    mounted.current = true;
+    if (signedIn) {
+      void Promise.allSettled([fetchBoard('explorers'), fetchBoard('spots')]).then(([explorers, spots]) => {
+        apply('explorers', explorers);
+        apply('spots', spots);
       });
-
+    }
     return () => {
-      active = false;
+      mounted.current = false;
     };
+    // Loads once on mount; Retry reloads a single board.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const retry = useCallback(
+    (which: Board) => {
+      setBoards((current) => ({ ...current, [which]: { status: 'loading' } }));
+      void Promise.allSettled([fetchBoard(which)]).then(([result]) => apply(which, result));
+    },
+    [apply],
+  );
 
   return (
     <Screen>
       <ScreenTitle title="Leaderboard" />
-      {loading ? (
-        <ActivityIndicator accessibilityLabel="Loading leaderboard" color={colors.maroon} style={styles.loading} />
-      ) : error != null ? (
-        <Text style={styles.status}>{error}</Text>
-      ) : (
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.segmented}>
             {(['explorers', 'spots'] as const).map((option) => (
               <Pressable
@@ -141,16 +199,9 @@ export default function RanksScreen() {
             ))}
           </View>
           <View style={styles.list}>
-            {(board === 'spots' ? spots : hunters).length === 0 ? (
-              <Text style={styles.empty}>No entries yet.</Text>
-            ) : (
-              (board === 'spots' ? spots : hunters).map((row, index) => (
-                <LeaderboardRow key={row.key} row={row} rank={index + 1} board={board} />
-              ))
-            )}
+            <BoardContent board={board} state={boards[board]} onRetry={() => retry(board)} />
           </View>
-        </ScrollView>
-      )}
+      </ScrollView>
     </Screen>
   );
 }
@@ -165,9 +216,18 @@ const styles = StyleSheet.create({
     marginTop: spacing.xl,
   },
   status: {
-    marginTop: spacing.lg,
     fontSize: fontSizes.body,
     color: colors.muted,
+    textAlign: 'center',
+  },
+  errorBox: {
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radii.md,
+    backgroundColor: colors.cream,
   },
   segmented: {
     flexDirection: 'row',

@@ -60,12 +60,69 @@ describe('Ranks screen', () => {
     expect(photos[0].props.source).toEqual({ uri: 'https://bucket/gas.jpg' });
   });
 
-  it('shows the error message when a board fails', async () => {
+  it('still shows Explorers when the Spots board fails, and Spots gets its own error and Retry', async () => {
     mockSpots.mockRejectedValueOnce(new ApiError('Could not load the leaderboard.', 500));
     await render(<RanksScreen />);
 
-    expect(await screen.findByText('Could not load the leaderboard.')).toBeOnTheScreen();
+    expect(await screen.findByText('maya_r')).toBeOnTheScreen();
+    expect(screen.queryByText('Could not load the leaderboard.')).not.toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Spots' }));
+    expect(screen.getByText('Could not load the leaderboard.')).toBeOnTheScreen();
     expect(router.replace).not.toHaveBeenCalled();
+
+    // Retry reloads only the Spots board.
+    await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Gas Works')).toBeOnTheScreen();
+    expect(mockSpots).toHaveBeenCalledTimes(2);
+    expect(mockHunters).toHaveBeenCalledTimes(1);
+  });
+
+  it('still shows Spots when the Explorers board fails', async () => {
+    mockHunters.mockRejectedValueOnce(new ApiError('Unable to connect to the Heartland server.', 0));
+    await render(<RanksScreen />);
+
+    expect(await screen.findByText('Unable to connect to the Heartland server.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Spots' }));
+    expect(screen.getByText('Gas Works')).toBeOnTheScreen();
+  });
+
+  it('shows "No spots ranked yet" (not an error) when the Spots board has no valid rows', async () => {
+    mockSpots.mockResolvedValue([]);
+    await render(<RanksScreen />);
+
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Spots' }));
+    expect(screen.getByText('No spots ranked yet.')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeOnTheScreen();
+  });
+
+  it("with the live server's { username, score } Spots rows, shows the empty state, not an error", async () => {
+    // Real getSpotLeaderboard over a mocked fetch, as on device.
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const { getSpotLeaderboard: realGetSpotLeaderboard } = jest.requireActual<typeof import('@/lib/api')>('@/lib/api');
+    mockSpots.mockImplementation(realGetSpotLeaderboard);
+    globalThis.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ leaders: [{ username: 'maya_r', score: 12 }] }),
+    })) as unknown as typeof fetch;
+    await render(<RanksScreen />);
+
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Spots' }));
+    expect(await screen.findByText('No spots ranked yet.')).toBeOnTheScreen();
+    expect(screen.queryByText(/invalid/)).not.toBeOnTheScreen();
+    warn.mockRestore();
+  });
+
+  it('without a session, says to log in on both boards', async () => {
+    clearSession();
+    await render(<RanksScreen />);
+
+    expect(screen.getByText('Log in to view the leaderboard.')).toBeOnTheScreen();
+    expect(mockHunters).not.toHaveBeenCalled();
+    expect(mockSpots).not.toHaveBeenCalled();
   });
 
   it('sends an expired session back to Login', async () => {
