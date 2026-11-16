@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -10,7 +9,10 @@ import { ScreenTitle } from '@/components/ScreenTitle';
 import { StackCounter } from '@/components/StackCounter';
 import { colors, fontSizes, nearbyHunts, spacing } from '@/constants/theme';
 import { getVisibleHunts, type Hunt } from '@/data/mockHunts';
+import { redirectToLogin } from '@/lib/authRedirect';
+import { getSession } from '@/lib/session';
 import { shuffle } from '@/lib/shuffle';
+import { startHunt } from '@/lib/startHunt';
 import { useNearbyHunts } from '@/lib/useNearbyHunts';
 
 // Puts hunts in the order of `order` (hunt ids). Hunts not in it keep their place at the end.
@@ -28,6 +30,7 @@ export default function NearbyHuntsScreen() {
   const hunts = inOrder(response == null ? [] : getVisibleHunts(response), order);
   const [topIndex, setTopIndex] = useState(0);
   const top = hunts[topIndex];
+  const [starting, setStarting] = useState(false);
 
   // Swiped cards go to the back, so the stack loops.
   const next = () => setTopIndex((index) => (index + 1) % hunts.length);
@@ -37,6 +40,20 @@ export default function NearbyHuntsScreen() {
     const remaining = [...hunts.slice(topIndex), ...hunts.slice(0, topIndex)];
     setOrder(shuffle(remaining).map((hunt) => hunt.id));
     setTopIndex(0);
+  };
+
+  const start = async (hunt: Hunt) => {
+    const session = getSession();
+    if (session == null) {
+      redirectToLogin();
+      return;
+    }
+    setStarting(true);
+    try {
+      await startHunt(session, hunt);
+    } finally {
+      setStarting(false);
+    }
   };
 
   return (
@@ -63,9 +80,10 @@ export default function NearbyHuntsScreen() {
               style={styles.shuffle}
             />
             <Button
-              label="Start the hunt"
+              label={starting ? 'Starting...' : 'Start the hunt'}
               size="large"
-              onPress={() => router.push(`/hunts/${top.id}`)}
+              disabled={starting}
+              onPress={() => void start(top)}
               style={styles.start}
             />
           </View>

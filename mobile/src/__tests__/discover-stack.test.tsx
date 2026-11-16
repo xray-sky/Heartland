@@ -3,7 +3,10 @@ import { act, fireEvent, renderRouter, screen, waitFor, within, type RenderRoute
 import { Alert, type AlertButton } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { findHunt, huntDisplayName, mockNearbyResponse } from '@/data/mockHunts';
+import * as Location from 'expo-location';
+
+import { findHunt, huntDisplayName, mockNearbyResponse, setNearbyResponse } from '@/data/mockHunts';
+import { API_BASE_URL } from '@/lib/api';
 import { huntPhoto } from '@/lib/huntPhoto';
 import { clearSession, setSession } from '@/lib/session';
 
@@ -27,6 +30,44 @@ function TestRootLayout() {
   );
 }
 
+// A fake server: one handler per endpoint, called with the parsed JSON body.
+type Reply = { status?: number; body?: unknown };
+type Handler = (body: Record<string, unknown>) => Reply | Promise<Reply>;
+let fetchMock: jest.Mock;
+
+function mockServer(overrides: Record<string, Handler> = {}) {
+  const handlers: Record<string, Handler> = {
+    '/nearby': () => ({ body: mockNearbyResponse }),
+    '/begin': () => ({ body: { start_time: 1_700_000_000_000 } }),
+    '/verify': () => ({ body: { end_time: 1_700_000_125_000, elapsed: 125 } }),
+    '/abandon': () => ({ body: { end_time: 1_700_000_030_000, elapsed: 30 } }),
+    '/heart': () => ({ body: {} }),
+    ...overrides,
+  };
+  fetchMock = jest.fn(async (url: string, init?: RequestInit) => {
+    const handler = handlers[url.replace(API_BASE_URL, '')];
+    const reply = handler == null ? { status: 500, body: { message: `No mock for ${url}` } } : await handler(JSON.parse(String(init?.body ?? '{}')));
+    const status = reply.status ?? 200;
+    return { ok: status >= 200 && status < 300, status, json: async () => reply.body } as Response;
+  });
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+}
+
+// JSON bodies sent to one endpoint, in order.
+function sentTo(path: string): Record<string, unknown>[] {
+  return fetchMock.mock.calls
+    .filter(([url]) => url === `${API_BASE_URL}${path}`)
+    .map(([, init]) => JSON.parse(String((init as RequestInit).body)));
+}
+
+// Presses the named button in the most recent Alert.
+async function chooseInAlert(alert: jest.SpyInstance, text: string) {
+  const buttons = alert.mock.lastCall?.[2] as AlertButton[];
+  const button = buttons.find((b) => b.text === text);
+  expect(button).toBeDefined();
+  await act(async () => button?.onPress?.());
+}
+
 async function renderAt(initialUrl: string) {
   router = await renderRouter(
     { appDir: 'src/app', overrides: { _layout: TestRootLayout, index: SignedInIndex } },
@@ -35,14 +76,8 @@ async function renderAt(initialUrl: string) {
 }
 
 // Already signed in (see beforeEach), so / goes straight to Discover, which loads POST /nearby.
-// The mock must be in place before rendering because Discover fetches on mount.
+// The server mock (beforeEach, or mockServer in the test) must be in place before rendering.
 async function openNearbyHunts() {
-  globalThis.fetch = jest.fn(async () => ({
-    ok: true,
-    status: 200,
-    json: async () => mockNearbyResponse,
-  }) as Response) as unknown as typeof fetch;
-
   await renderAt('/');
   await screen.findByText('Hunts nearby');
   await fireEvent.press(await screen.findByRole('button', { name: 'Open hunts' }));
@@ -73,7 +108,11 @@ function expectDiscoverTabSelected() {
 }
 
 describe('Discover stack', () => {
-  beforeEach(() => setSession(signedIn));
+  beforeEach(() => {
+    setSession(signedIn);
+    setNearbyResponse(null);
+    mockServer();
+  });
   afterEach(() => clearSession());
 
   it('pushes Nearby Hunts inside the Discover tab', async () => {
@@ -145,20 +184,18 @@ describe('Discover stack', () => {
     const alert = jest.spyOn(Alert, 'alert');
     await openActiveHunt();
 
-    // Presses the named button in the most recent confirmation.
-    const choose = async (text: string) => {
-      const buttons = alert.mock.lastCall?.[2] as AlertButton[];
-      await act(async () => buttons.find((b) => b.text === text)?.onPress?.());
-    };
+    const choose = (text: string) => chooseInAlert(alert, text);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Abandon Hunt' }));
     expect(alert).toHaveBeenLastCalledWith('Abandon this hunt?', undefined, expect.any(Array));
     await choose('Cancel');
     expect(router.getPathname()).toBe('/hunts/31');
+    expect(sentTo('/abandon')).toEqual([]);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Abandon Hunt' }));
     await choose('Abandon');
     await waitFor(() => expect(router.getPathname()).toBe('/'));
+    expect(sentTo('/abandon')).toEqual([{ session_id: 'test-session' }]);
     expectDiscoverTabSelected();
     alert.mockRestore();
   });
@@ -188,6 +225,243 @@ describe('Discover stack', () => {
     expect(card.getByText(`by ${started.submitter}`)).toBeOnTheScreen();
     expect(card.getByText('Found!')).toBeOnTheScreen();
     expect(card.getByLabelText(`Photo of ${name}`).props.source).toEqual(huntPhoto(started.photoUri));
+  });
+});
+
+describe('Hunt flow (begin, abandon, verify, heart)', () => {
+  let alert: jest.SpyInstance;
+
+  beforeEach(() => {
+    setSession(signedIn);
+    setNearbyResponse(null);
+    mockServer();
+    alert = jest.spyOn(Alert, 'alert');
+  });
+  afterEach(() => {
+    alert.mockRestore();
+    clearSession();
+  });
+
+  // From Active Hunt back to Nearby Hunts, as a player would: Discover tab, then Open hunts.
+  async function backToNearbyHunts() {
+    await fireEvent.press(screen.getByRole('tab', { name: 'Discover' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Open hunts' }));
+    expect(await screen.findByText('Nearby Hunts')).toBeOnTheScreen();
+  }
+
+  it('Start the hunt calls /begin with the top hunt, then opens Active Hunt', async () => {
+    await openActiveHunt();
+
+    expect(sentTo('/begin')).toEqual([{ session_id: 'test-session', location_id: 31 }]);
+  });
+
+  it('shows "Starting..." and ignores more presses while /begin is in flight', async () => {
+    let finish: (reply: Reply) => void = () => {};
+    mockServer({ '/begin': () => new Promise<Reply>((resolve) => (finish = resolve)) });
+    await openNearbyHunts();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Start the hunt' }));
+    const starting = await screen.findByRole('button', { name: 'Starting...' });
+    expect(starting).toBeDisabled();
+    await fireEvent.press(starting);
+    expect(sentTo('/begin')).toHaveLength(1);
+
+    await act(async () => finish({ body: { start_time: 1 } }));
+    await waitFor(() => expect(router.getPathname()).toBe('/hunts/31'));
+  });
+
+  it('does not open Active Hunt when /begin fails', async () => {
+    mockServer({ '/begin': () => ({ status: 500, body: { message: 'Database fault.' } }) });
+    await openNearbyHunts();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Start the hunt' }));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith("Couldn't start this hunt", 'Database fault.'));
+    expect(router.getPathname()).toBe('/hunts');
+  });
+
+  it(`418 on a hunt already found says "You've already found this spot"`, async () => {
+    mockServer({ '/begin': () => ({ status: 418, body: { message: "can't re-start completed search at location 31" } }) });
+    await openNearbyHunts();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Start the hunt' }));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith("You've already found this spot"));
+    expect(router.getPathname()).toBe('/hunts');
+  });
+
+  it(`418 on the player's own spot says "This is your own spot"`, async () => {
+    // The top card (Down under) was posted by maya_r.
+    setSession({ ...signedIn, username: 'maya_r' });
+    mockServer({ '/begin': () => ({ status: 418, body: { message: "can't re-start completed search at location 31" } }) });
+    await openNearbyHunts();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Start the hunt' }));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('This is your own spot'));
+  });
+
+  it(`418 "Can't search own location" (Ray's branch) also says "This is your own spot"`, async () => {
+    mockServer({ '/begin': () => ({ status: 418, body: { message: "Can't search own location 31" } }) });
+    await openNearbyHunts();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Start the hunt' }));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('This is your own spot'));
+  });
+
+  describe('already on another hunt', () => {
+    // Starts hunt 31, goes back, shuffles so 34 is on top, and presses Start the hunt.
+    // The server replies as main does: 418 with the *requested* id as the message.
+    async function startSecondHunt() {
+      await openActiveHunt();
+      mockServer({ '/begin': (body) => ({ status: 418, body: { message: String(body.location_id) } }) });
+      await backToNearbyHunts();
+      await pressShuffle();
+      await fireEvent.press(screen.getByRole('button', { name: 'Start the hunt' }));
+      await waitFor(() =>
+        expect(alert).toHaveBeenLastCalledWith(
+          "You're already on a hunt",
+          'Resume it, or abandon it to start this one?',
+          expect.any(Array),
+        ),
+      );
+      expect(router.getPathname()).toBe('/hunts');
+    }
+
+    it('Resume opens the hunt already in progress', async () => {
+      await startSecondHunt();
+
+      await chooseInAlert(alert, 'Resume');
+      await waitFor(() => expect(router.getPathname()).toBe('/hunts/31'));
+      expect(sentTo('/abandon')).toEqual([]);
+    });
+
+    it('"Abandon it and start this one" abandons, begins the new hunt and opens it', async () => {
+      await startSecondHunt();
+      mockServer();
+
+      await chooseInAlert(alert, 'Abandon it and start this one');
+      await waitFor(() => expect(router.getPathname()).toBe('/hunts/34'));
+      expect(sentTo('/abandon')).toEqual([{ session_id: 'test-session' }]);
+      expect(sentTo('/begin')).toEqual([{ session_id: 'test-session', location_id: 34 }]);
+    });
+
+    it('Cancel stays on Nearby Hunts', async () => {
+      await startSecondHunt();
+
+      await chooseInAlert(alert, 'Cancel');
+      expect(router.getPathname()).toBe('/hunts');
+      expect(sentTo('/abandon')).toEqual([]);
+    });
+
+    it('offers only Abandon when the app does not know which hunt is in progress', async () => {
+      // e.g. a hunt started before this sign-in.
+      mockServer({ '/begin': (body) => ({ status: 418, body: { message: String(body.location_id) } }) });
+      await openNearbyHunts();
+
+      await fireEvent.press(screen.getByRole('button', { name: 'Start the hunt' }));
+      await waitFor(() =>
+        expect(alert).toHaveBeenLastCalledWith("You're already on a hunt", 'Abandon it to start this one?', expect.any(Array)),
+      );
+      const labels = (alert.mock.lastCall?.[2] as AlertButton[]).map((b) => b.text);
+      expect(labels).toEqual(['Cancel', 'Abandon it and start this one']);
+    });
+  });
+
+  it('Abandon stays on Active Hunt and says so when /abandon fails', async () => {
+    await openActiveHunt();
+    mockServer({ '/abandon': () => ({ status: 500, body: { message: 'Database fault.' } }) });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Abandon Hunt' }));
+    await chooseInAlert(alert, 'Abandon');
+    await waitFor(() => expect(alert).toHaveBeenLastCalledWith("Couldn't abandon this hunt", 'Database fault.'));
+    expect(router.getPathname()).toBe('/hunts/31');
+  });
+
+  it('Found it! sends a high-accuracy GPS fix to /verify', async () => {
+    await openActiveHunt();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Found it!' }));
+    expect(await screen.findByText('You found it!')).toBeOnTheScreen();
+    expect(Location.getCurrentPositionAsync).toHaveBeenLastCalledWith({ accuracy: Location.Accuracy.Highest });
+    expect(sentTo('/verify')).toEqual([{ session_id: 'test-session', latitude: 47.6553, longitude: -122.3035 }]);
+  });
+
+  it('Found it! shows "Checking..." while /verify runs', async () => {
+    await openActiveHunt();
+    let finish: (reply: Reply) => void = () => {};
+    mockServer({ '/verify': () => new Promise<Reply>((resolve) => (finish = resolve)) });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Found it!' }));
+    expect(await screen.findByRole('button', { name: 'Checking...' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Abandon Hunt' })).toBeDisabled();
+
+    await act(async () => finish({ body: { end_time: 1, elapsed: 5 } }));
+    expect(await screen.findByText('You found it!')).toBeOnTheScreen();
+  });
+
+  it('404 from /verify says "Keep looking" and stays on Active Hunt', async () => {
+    await openActiveHunt();
+    mockServer({ '/verify': () => ({ status: 404, body: { message: "Keep looking. It's around here somewhere." } }) });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Found it!' }));
+    expect(await screen.findByText("Keep looking, you're not close enough yet")).toBeOnTheScreen();
+    expect(router.getPathname()).toBe('/hunts/31');
+    expect(screen.getByRole('button', { name: 'Found it!' })).toBeEnabled();
+  });
+
+  it('asks for location access instead of calling /verify when it is denied', async () => {
+    await openActiveHunt();
+    jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValueOnce({ status: 'denied' } as never);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Found it!' }));
+    expect(await screen.findByText('Location access is needed to check that you found it.')).toBeOnTheScreen();
+    expect(sentTo('/verify')).toEqual([]);
+  });
+
+  it('200 from /verify opens Found It with the time taken, and no false "will see" claim', async () => {
+    await openActiveHunt();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Found it!' }));
+    expect(await screen.findByText("You found maya_r's spot in 2m 05s.")).toBeOnTheScreen();
+    expect(router.getPathname()).toBe('/hunts/31/found');
+    expect(screen.queryByText(/will see/)).not.toBeOnTheScreen();
+  });
+
+  it('after a find, the hunt is no longer "in progress" for the next Start', async () => {
+    await openActiveHunt();
+    await fireEvent.press(screen.getByRole('button', { name: 'Found it!' }));
+    expect(await screen.findByText('You found it!')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to Discover' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Open hunts' }));
+    await pressShuffle();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Start the hunt' }));
+    await waitFor(() => expect(router.getPathname()).toBe('/hunts/34'));
+  });
+
+  it('the heart calls /heart once, then disables itself', async () => {
+    await openActiveHunt();
+    await fireEvent.press(screen.getByRole('button', { name: 'Found it!' }));
+
+    await fireEvent.press(await screen.findByRole('button', { name: '♡ Heart it' }));
+    const hearted = await screen.findByRole('button', { name: '♥ Hearted' });
+    expect(hearted).toBeDisabled();
+    await fireEvent.press(hearted);
+    expect(sentTo('/heart')).toEqual([{ session_id: 'test-session', location_id: 31 }]);
+  });
+
+  it('the heart stays pressable and shows the error when /heart fails', async () => {
+    await openActiveHunt();
+    await fireEvent.press(screen.getByRole('button', { name: 'Found it!' }));
+    mockServer({ '/heart': () => ({ status: 418, body: { message: 'Must have completed the search to have heart.' } }) });
+
+    await fireEvent.press(await screen.findByRole('button', { name: '♡ Heart it' }));
+    expect(await screen.findByText('Must have completed the search to have heart.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: '♡ Heart it' })).toBeEnabled();
+  });
+
+  it('shows "Hunt not found" rather than mock data when there is no /nearby response yet', async () => {
+    await renderAt('/hunts/31');
+
+    expect(await screen.findByText('Hunt not found')).toBeOnTheScreen();
   });
 });
 

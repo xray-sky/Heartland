@@ -1,5 +1,6 @@
 // Mock data shaped exactly like the backend's POST /nearby response.
 
+import { findStartedHunt } from '@/lib/activeHunt';
 import type { Hunt, NearbyResponse } from '@/lib/api';
 
 // The types live in lib/api.ts; re-exported so existing imports keep working.
@@ -15,6 +16,7 @@ export function getNearbyResponse(): NearbyResponse | null {
   return currentNearbyResponse;
 }
 
+// Test and preview data only; nothing in the app falls back to it.
 // Every hunt is distinct and has its own photo. One (West Point Light) is already completed.
 export const mockNearbyResponse: NearbyResponse = {
   count: 4,
@@ -68,8 +70,9 @@ export function huntDisplayName(hunt: Hunt): string {
   return hunt.name.trim() === '' ? 'Untitled spot' : hunt.name;
 }
 
-// Looks a hunt up by the id from a route param. Completed hunts are included.
+// Looks a hunt up by the id from a route param: in the last /nearby response (completed
+// hunts included), then among hunts started since sign-in. undefined if neither has it;
+// screens show "Hunt not found" rather than mock data.
 export function findHunt(id: string | undefined): Hunt | undefined {
-  const response = getNearbyResponse() ?? mockNearbyResponse;
-  return response.locations.find((hunt) => String(hunt.id) === id);
+  return getNearbyResponse()?.locations.find((hunt) => String(hunt.id) === id) ?? findStartedHunt(id);
 }

@@ -12,17 +12,20 @@ type Props = {
   size?: 'regular' | 'large' | 'xl';
   // For buttons that act as a choice (e.g. SegmentedToggle). Announced to screen readers.
   selected?: boolean;
+  // Greyed out and not pressable, e.g. while a request is in flight.
+  disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
-export function Button({ label, onPress, variant = 'primary', size = 'regular', selected, style }: Props) {
+export function Button({ label, onPress, variant = 'primary', size = 'regular', selected, disabled, style }: Props) {
   const filled = variant === 'primary';
 
   return (
     <Pressable
       role="button"
       accessibilityLabel={label}
-      accessibilityState={selected == null ? undefined : { selected }}
+      accessibilityState={selected == null && disabled == null ? undefined : { selected, disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
@@ -31,6 +34,7 @@ export function Button({ label, onPress, variant = 'primary', size = 'regular', 
         size === 'large' && styles.large,
         size === 'xl' && styles.xl,
         pressed && styles.pressed,
+        disabled && styles.disabled,
         style,
       ]}>
       <Text style={[styles.label, !filled && styles.outlinedLabel, size === 'xl' && styles.xlLabel]}>{label}</Text>
@@ -67,6 +71,9 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.85,
+  },
+  disabled: {
+    opacity: 0.45,
   },
   label: {
     fontSize: fontSizes.body,
