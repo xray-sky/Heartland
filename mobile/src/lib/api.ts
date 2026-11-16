@@ -183,11 +183,19 @@ export async function logout(session: Session): Promise<void> {
 // Spots
 // ---------------------------------------------------------------------------------------
 
+// JSON sent in the `body` part of POST /submit (multipart, alongside the `bitmap` photo).
+export type SubmitSpotBody = {
+  session_id: string;
+  // The spot's title (Locations.name, VARCHAR(32)). Validate with lib/spotTitle.ts first.
+  name: string;
+};
+
 // POST /submit (multipart): `body` JSON plus the `bitmap` photo, which must carry GPS EXIF.
 // 404 = the photo has no location data.
-export async function submitSpot(session: Session, photoUri: string): Promise<void> {
+export async function submitSpot(session: Session, photoUri: string, name: string): Promise<void> {
+  const request: SubmitSpotBody = { session_id: session.sessionId, name: name.trim() };
   const form = new FormData();
-  form.append('body', JSON.stringify({ session_id: session.sessionId }));
+  form.append('body', JSON.stringify(request));
   form.append('bitmap', new File(photoUri), 'spot.jpg');
   await post('/submit', form, 'Could not post this spot.');
 }

@@ -146,24 +146,25 @@ describe('Me stack', () => {
     // Me has already been visited, so it is mounted with the old list.
     await openMe();
 
-    // The server includes the new spot from now on (0 hearts, untitled: /submit sends no name).
-    const newSpot: Hunt = { id: 12, name: '', photoUri: './photos/tester_1_spot.jpg', hearts: 0, submitter: 'tester' };
+    // The server includes the new spot from now on, with 0 hearts and the title the player typed.
+    const newSpot: Hunt = { id: 12, name: 'Hidden bench', photoUri: './photos/tester_1_spot.jpg', hearts: 0, submitter: 'tester' };
     mockGetPostedSpots.mockResolvedValue([...MY_SPOTS, newSpot]);
 
     await fireEvent.press(screen.getByRole('tab', { name: 'Post' }));
     const capture = await screen.findByRole('button', { name: 'Capture spot photo' });
     await waitFor(() => expect(capture).toBeEnabled());
     await fireEvent.press(capture);
+    await fireEvent.changeText(screen.getByLabelText('Name this spot'), 'Hidden bench');
     const post = screen.getByRole('button', { name: 'Post spot' });
     await waitFor(() => expect(post).toBeEnabled());
     await fireEvent.press(post);
     expect(await screen.findByText('Your spot was posted.')).toBeOnTheScreen();
-    expect(submitSpot).toHaveBeenCalledWith(signedIn, 'file:///new-spot.jpg');
+    expect(submitSpot).toHaveBeenCalledWith(signedIn, 'file:///new-spot.jpg', 'Hidden bench');
 
     await fireEvent.press(screen.getByRole('tab', { name: 'Me' }));
     expect(await screen.findByText('3 spots posted · 94 hearts')).toBeOnTheScreen();
     expect(screen.getByTestId('stamp-12')).toBeOnTheScreen();
-    expect(screen.getByText('Untitled spot')).toBeOnTheScreen();
+    expect(screen.getByText('Hidden bench')).toBeOnTheScreen();
   });
 
   it('the gear opens User Settings inside the Me tab, and Back returns to Me', async () => {
