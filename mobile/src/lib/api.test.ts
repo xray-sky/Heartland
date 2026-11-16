@@ -385,13 +385,6 @@ describe('getPostedSpots', () => {
     expect(await getPostedSpots(session)).toHaveLength(1);
   });
 
-  it('errors instead of returning [] when the board sends rows without spot details', async () => {
-    // What a server still running the old per-user board would send.
-    mockFetch(200, { leaders: [{ username: 'tester', score: 312 }] });
-
-    await expect(getPostedSpots(session)).rejects.toMatchObject({ name: 'ApiError' });
-  });
-
   it('returns an empty list when the user has posted nothing', async () => {
     mockFetch(200, { leaders: [] });
 

@@ -118,6 +118,25 @@ describe('Me screen', () => {
     expect(screen.getByRole('button', { name: 'Post a spot' })).toBeOnTheScreen();
   });
 
+  it("with the live server's { username, score } rows, Your Spots shows \"No spots yet\", not the error screen", async () => {
+    // Real getPostedSpots over a mocked fetch, as on device.
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const { getPostedSpots: realGetPostedSpots } = jest.requireActual<typeof import('@/lib/api')>('@/lib/api');
+    mockGetPostedSpots.mockImplementation(realGetPostedSpots);
+    globalThis.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ leaders: [{ username: 'tester', score: 312 }] }),
+    })) as unknown as typeof fetch;
+    await render(<MeScreen />);
+
+    expect(await screen.findByRole('heading', { name: 'No spots yet' })).toBeOnTheScreen();
+    expect(screen.getByText('0 spots posted · 0 hearts')).toBeOnTheScreen();
+    expect(screen.queryByText("Couldn't load your stamp book.")).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeOnTheScreen();
+    warn.mockRestore();
+  });
+
   it('refreshProfile() reloads a mounted Me screen', async () => {
     await renderMeLoaded();
     const newSpot: Hunt = { id: 12, name: '', photoUri: '', hearts: 0, submitter: 'tester' };

@@ -6,7 +6,8 @@ import { colors, spacing, tabBar } from '@/constants/theme';
 
 type Props = {
   children: ReactNode;
-  // white: for screens whose cards are cream (Me, User Settings in Figma).
+  // Every screen uses cream (the default) today; white is kept for screens with cream cards
+  // that need more contrast.
   background?: 'cream' | 'white';
 };
 

@@ -26,7 +26,7 @@ function logOut() {
 
 export default function UserSettingsScreen() {
   return (
-    <Screen background="white">
+    <Screen>
       <View style={styles.header}>
         <BackButton variant="chevron" style={styles.back} />
         <View style={styles.title}>
