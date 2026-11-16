@@ -4,16 +4,48 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View
 import { Screen } from '@/components/Screen';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { colors, fontSizes, fontWeights, fonts, radii, shadows, spacing } from '@/constants/theme';
-import { getLeaderboard, type LeaderboardEntry } from '@/lib/api';
+import { huntDisplayName } from '@/data/mockHunts';
+import { getHunterLeaderboard, getSpotLeaderboard, type HunterRanking, type Hunt } from '@/lib/api';
+import { handleUnauthorized } from '@/lib/authRedirect';
 import { getSession } from '@/lib/session';
 import { huntPhoto } from '@/lib/huntPhoto';
 
 type Board = 'explorers' | 'spots';
 
-function LeaderboardRow({ leader, rank, board }: { leader: LeaderboardEntry; rank: number; board: Board }) {
-  const scoreLabel = board === 'spots' ? 'likes' : 'spots found';
-  const title = leader.key;
-  const subtitle = board === 'spots' ? (leader.submitter == null ? 'posted hunt' : `posted by ${leader.submitter}`) : `${leader.value} spots found`;
+// One row of either board, ready to render.
+type RowData = {
+  key: string;
+  title: string;
+  subtitle: string;
+  score: number;
+  scoreLabel: string;
+  // Spots board only; may be ''.
+  photoUri?: string;
+};
+
+function hunterRow(hunter: HunterRanking): RowData {
+  return {
+    key: `hunter-${hunter.username}`,
+    title: hunter.username,
+    subtitle: `${hunter.score} spots found`,
+    score: hunter.score,
+    scoreLabel: 'spots found',
+  };
+}
+
+function spotRow(spot: Hunt): RowData {
+  return {
+    key: `spot-${spot.id}`,
+    title: huntDisplayName(spot),
+    subtitle: `posted by ${spot.submitter}`,
+    score: spot.hearts,
+    scoreLabel: 'likes',
+    photoUri: spot.photoUri,
+  };
+}
+
+function LeaderboardRow({ row, rank, board }: { row: RowData; rank: number; board: Board }) {
+  const { title, subtitle, scoreLabel, photoUri } = row;
 
   return (
     <View style={[styles.row, rank === 1 && styles.firstRow]}>
@@ -34,14 +66,14 @@ function LeaderboardRow({ leader, rank, board }: { leader: LeaderboardEntry; ran
       <View style={styles.stampColumn}>
         {board === 'spots' && (
           <View style={styles.stamp}>
-            {leader.photoUri != null && (
-              <Image source={huntPhoto(leader.photoUri)} resizeMode="cover" style={styles.stampImage} />
+            {photoUri != null && photoUri !== '' && (
+              <Image testID="leaderboard-photo" source={huntPhoto(photoUri)} resizeMode="cover" style={styles.stampImage} />
             )}
             <View style={styles.stampLabel} />
           </View>
         )}
         <View style={styles.scoreLine}>
-          <Text style={styles.score}>{leader.value.toLocaleString()}</Text>
+          <Text style={styles.score}>{row.score.toLocaleString()}</Text>
           <Text style={styles.scoreLabel}>{scoreLabel}</Text>
         </View>
     </View>
@@ -50,8 +82,8 @@ function LeaderboardRow({ leader, rank, board }: { leader: LeaderboardEntry; ran
 }
 
 export default function RanksScreen() {
-  const [hearted, setHearted] = useState<LeaderboardEntry[]>([]);
-  const [hunters, setHunters] = useState<LeaderboardEntry[]>([]);
+  const [spots, setSpots] = useState<RowData[]>([]);
+  const [hunters, setHunters] = useState<RowData[]>([]);
   const [board, setBoard] = useState<Board>('explorers');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,18 +97,15 @@ export default function RanksScreen() {
     }
 
     let active = true;
-    Promise.all([
-      getLeaderboard(session, 'Most Hearted Locations', 5),
-      getLeaderboard(session, 'Most Successful Hunters', 5),
-    ])
-      .then(([heartedLeaders, hunterLeaders]) => {
+    Promise.all([getSpotLeaderboard(session, 5), getHunterLeaderboard(session, 5)])
+      .then(([spotLeaders, hunterLeaders]) => {
         if (!active) return;
-        setHearted(heartedLeaders);
-        setHunters(hunterLeaders);
+        setSpots(spotLeaders.map(spotRow));
+        setHunters(hunterLeaders.map(hunterRow));
         setError(null);
       })
       .catch((cause: unknown) => {
-        if (!active) return;
+        if (!active || handleUnauthorized(cause)) return;
         setError(cause instanceof Error ? cause.message : 'Could not load the leaderboard.');
       })
       .finally(() => {
@@ -112,11 +141,11 @@ export default function RanksScreen() {
             ))}
           </View>
           <View style={styles.list}>
-            {(board === 'spots' ? hearted : hunters).length === 0 ? (
+            {(board === 'spots' ? spots : hunters).length === 0 ? (
               <Text style={styles.empty}>No entries yet.</Text>
             ) : (
-              (board === 'spots' ? hearted : hunters).map((leader, index) => (
-                <LeaderboardRow key={`${leader.key}-${index}`} leader={leader} rank={index + 1} board={board} />
+              (board === 'spots' ? spots : hunters).map((row, index) => (
+                <LeaderboardRow key={row.key} row={row} rank={index + 1} board={board} />
               ))
             )}
           </View>

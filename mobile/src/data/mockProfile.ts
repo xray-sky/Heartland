@@ -4,7 +4,7 @@
 // (the `Hunt` type). "Your Spots" is real data now (api.ts getPostedSpots); only "Your Finds"
 // is still a placeholder. lib/useProfile.ts is the only place that reads this file.
 
-import type { Hunt } from '@/data/mockHunts';
+import type { Hunt } from '@/lib/api';
 
 export type ProfileSpot = Hunt & {
   // PLACEHOLDER: no endpoint returns how many players found a spot, so real spots leave this

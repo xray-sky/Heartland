@@ -1,8 +1,25 @@
-import { API_BASE_URL, ApiError, getPostedSpots } from './api';
+import {
+  abandonHunt,
+  AlreadyHuntingError,
+  API_BASE_URL,
+  ApiError,
+  beginHunt,
+  ConflictError,
+  createAccount,
+  GameRuleError,
+  getHunterLeaderboard,
+  getNearby,
+  getPostedSpots,
+  getSpotLeaderboard,
+  heartSpot,
+  login,
+  NotFoundError,
+  verifyHunt,
+} from './api';
 
 const session = { username: 'Tester', sessionId: 'test-session', expires: '2099-01-01T00:00:00Z' };
 
-// "Most Hearted Locations" now returns Location JSON (LeaderboardView.mostHeartedLocations).
+// "Most Hearted Locations" returns Location JSON (LeaderboardView.mostHeartedLocations).
 const ALL_LOCATIONS = [
   { id: 7, name: 'Gas Works', photoUri: 'https://bucket/gas.jpg', hearts: 90, submitter: 'tester' },
   { id: 3, name: 'Troll', photoUri: 'https://bucket/troll.jpg', hearts: 50, submitter: 'maya_r' },
@@ -14,6 +31,277 @@ function mockFetch(status: number, body: unknown) {
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   return fetchMock;
 }
+
+function mockNetworkFailure() {
+  globalThis.fetch = jest.fn(async () => {
+    throw new TypeError('Network request failed');
+  }) as unknown as typeof fetch;
+}
+
+// The JSON body of the n-th fetch call.
+function sentBody(fetchMock: jest.Mock, call = 0): unknown {
+  const init = fetchMock.mock.calls[call][1] as RequestInit;
+  return JSON.parse(init.body as string);
+}
+
+describe('errors', () => {
+  it('maps each status to its typed error', async () => {
+    mockFetch(404, { message: 'No such location 99' });
+    await expect(heartSpot(session, 99)).rejects.toEqual(expect.any(NotFoundError));
+
+    mockFetch(409, { message: 'Username taken' });
+    await expect(createAccount('maya_r', 'password1')).rejects.toEqual(expect.any(ConflictError));
+
+    mockFetch(418, { message: 'Must have completed the search to have heart.' });
+    await expect(heartSpot(session, 7)).rejects.toEqual(expect.any(GameRuleError));
+  });
+
+  it("keeps the server's message and status", async () => {
+    mockFetch(418, { message: 'Must have completed the search to have heart.' });
+
+    await expect(heartSpot(session, 7)).rejects.toMatchObject({
+      message: 'Must have completed the search to have heart.',
+      status: 418,
+    });
+  });
+
+  it('falls back to a friendly message when the error has no body', async () => {
+    globalThis.fetch = jest.fn(async () => ({
+      ok: false,
+      status: 500,
+      json: async () => {
+        throw new SyntaxError('Unexpected end of JSON');
+      },
+    })) as unknown as typeof fetch;
+
+    await expect(heartSpot(session, 7)).rejects.toMatchObject({ message: 'Could not heart this spot.', status: 500 });
+  });
+
+  it('passes a 401 through as a plain ApiError', async () => {
+    mockFetch(401, { message: 'Session expired for uid 4' });
+
+    const error = await heartSpot(session, 7).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 401 });
+  });
+
+  it('reports a network failure as status 0', async () => {
+    mockNetworkFailure();
+
+    await expect(heartSpot(session, 7)).rejects.toMatchObject({ name: 'ApiError', status: 0 });
+  });
+
+  it('rejects a 200 whose body is not JSON', async () => {
+    globalThis.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new SyntaxError('Unexpected token <');
+      },
+    })) as unknown as typeof fetch;
+
+    await expect(heartSpot(session, 7)).rejects.toMatchObject({ message: 'The server returned an invalid response.' });
+  });
+});
+
+describe('login', () => {
+  it('returns the session', async () => {
+    const fetchMock = mockFetch(200, { session_id: 'abc', expires: '2099-01-01' });
+
+    expect(await login('Tester', 'password1')).toEqual({ username: 'Tester', sessionId: 'abc', expires: '2099-01-01' });
+    expect(sentBody(fetchMock)).toEqual({ username: 'Tester', password: 'password1' });
+  });
+
+  it("shows the server's message for a wrong password", async () => {
+    mockFetch(401, { message: 'Login failed.' });
+
+    await expect(login('Tester', 'nope')).rejects.toMatchObject({ message: 'Login failed.', status: 401 });
+  });
+});
+
+describe('beginHunt', () => {
+  it('sends the location id and returns the start time as ISO', async () => {
+    const fetchMock = mockFetch(200, { start_time: Date.UTC(2026, 10, 16, 18, 0, 0) });
+
+    expect(await beginHunt(session, 12)).toEqual({ startTime: '2026-11-16T18:00:00.000Z' });
+    expect(fetchMock).toHaveBeenCalledWith(`${API_BASE_URL}/begin`, expect.objectContaining({ method: 'POST' }));
+    expect(sentBody(fetchMock)).toEqual({ session_id: 'test-session', location_id: 12 });
+  });
+
+  it('accepts a formatted date string too', async () => {
+    mockFetch(200, { start_time: '2026-11-16 10:00:00.0' });
+
+    expect(await beginHunt(session, 12)).toEqual({ startTime: '2026-11-16 10:00:00.0' });
+  });
+
+  it("reports 'already hunting' from main's 418 with the active hunt's id", async () => {
+    mockFetch(418, { message: '34' });
+
+    const error = await beginHunt(session, 12).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(AlreadyHuntingError);
+    expect(error).toMatchObject({ activeLocationId: 34, status: 418 });
+  });
+
+  it("reports 'already hunting' from the documented 409", async () => {
+    mockFetch(409, { message: '34' });
+
+    await expect(beginHunt(session, 12)).rejects.toMatchObject({ name: 'AlreadyHuntingError', activeLocationId: 34 });
+  });
+
+  it('keeps other 418s (e.g. already found) as GameRuleError', async () => {
+    mockFetch(418, { message: "can't re-start completed search at location 12" });
+
+    const error = await beginHunt(session, 12).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(GameRuleError);
+    expect(error).not.toBeInstanceOf(AlreadyHuntingError);
+  });
+
+  it('reports an unknown spot as NotFoundError', async () => {
+    mockFetch(404, { message: 'No such location 12' });
+
+    await expect(beginHunt(session, 12)).rejects.toEqual(expect.any(NotFoundError));
+  });
+});
+
+describe('verifyHunt', () => {
+  it('sends the position and returns the elapsed time', async () => {
+    const fetchMock = mockFetch(200, { end_time: Date.UTC(2026, 10, 16, 18, 5, 0), elapsed: 300 });
+
+    expect(await verifyHunt(session, 47.65, -122.3)).toEqual({
+      elapsedSeconds: 300,
+      endTime: '2026-11-16T18:05:00.000Z',
+    });
+    expect(fetchMock).toHaveBeenCalledWith(`${API_BASE_URL}/verify`, expect.anything());
+    expect(sentBody(fetchMock)).toEqual({ session_id: 'test-session', latitude: 47.65, longitude: -122.3 });
+  });
+
+  it('also reads the documented elapsed_time field', async () => {
+    mockFetch(200, { end_time: null, elapsed_time: 42 });
+
+    expect(await verifyHunt(session, 47.65, -122.3)).toEqual({ elapsedSeconds: 42, endTime: null });
+  });
+
+  it("reports 'keep looking' as NotFoundError with the server's hint", async () => {
+    mockFetch(404, { message: "Keep looking. It's around here somewhere." });
+
+    await expect(verifyHunt(session, 47.65, -122.3)).rejects.toMatchObject({
+      name: 'NotFoundError',
+      message: "Keep looking. It's around here somewhere.",
+    });
+  });
+
+  it('reports not being on a hunt as GameRuleError', async () => {
+    mockFetch(418, { message: "Can't verify location while not searching." });
+
+    await expect(verifyHunt(session, 47.65, -122.3)).rejects.toEqual(expect.any(GameRuleError));
+  });
+
+  it('rejects a reply without an elapsed time', async () => {
+    mockFetch(200, { end_time: 1 });
+
+    await expect(verifyHunt(session, 47.65, -122.3)).rejects.toMatchObject({
+      message: 'The server returned an invalid verify response.',
+    });
+  });
+});
+
+describe('abandonHunt', () => {
+  it('sends the session and returns the elapsed time', async () => {
+    const fetchMock = mockFetch(200, { end_time: null, elapsed: 61 });
+
+    expect(await abandonHunt(session)).toEqual({ elapsedSeconds: 61, endTime: null });
+    expect(fetchMock).toHaveBeenCalledWith(`${API_BASE_URL}/abandon`, expect.anything());
+    expect(sentBody(fetchMock)).toEqual({ session_id: 'test-session' });
+  });
+
+  it('reports not being on a hunt as GameRuleError', async () => {
+    mockFetch(418, { message: 'not searching' });
+
+    await expect(abandonHunt(session)).rejects.toEqual(expect.any(GameRuleError));
+  });
+});
+
+describe('heartSpot', () => {
+  it('sends the location id', async () => {
+    const fetchMock = mockFetch(200, {});
+
+    await heartSpot(session, 7);
+
+    expect(fetchMock).toHaveBeenCalledWith(`${API_BASE_URL}/heart`, expect.anything());
+    expect(sentBody(fetchMock)).toEqual({ session_id: 'test-session', location_id: 7 });
+  });
+});
+
+describe('getNearby', () => {
+  const NEARBY = { count: 1, locations: [ALL_LOCATIONS[1]], completed_count: 0, completed: [] };
+
+  it('returns the hunts', async () => {
+    mockFetch(200, NEARBY);
+
+    expect(await getNearby(session, 47.65, -122.3, 1609)).toEqual(NEARBY);
+  });
+
+  it("doesn't log the response", async () => {
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    mockFetch(200, NEARBY);
+
+    await getNearby(session, 47.65, -122.3, 1609);
+
+    expect(log).not.toHaveBeenCalled();
+    log.mockRestore();
+  });
+
+  it('rejects a malformed reply', async () => {
+    mockFetch(200, { count: 1, locations: [{ id: 'x' }], completed_count: 0, completed: [] });
+
+    await expect(getNearby(session, 47.65, -122.3, 1609)).rejects.toMatchObject({
+      message: 'The server returned an invalid nearby-hunts response.',
+    });
+  });
+});
+
+describe('leaderboards', () => {
+  it('reads the hunters board as { username, score } rows', async () => {
+    const fetchMock = mockFetch(200, { leaders: [{ username: 'maya_r', score: 12 }, { username: 'tester', score: 3 }] });
+
+    expect(await getHunterLeaderboard(session, 5)).toEqual([
+      { username: 'maya_r', score: 12 },
+      { username: 'tester', score: 3 },
+    ]);
+    expect(sentBody(fetchMock)).toEqual({
+      session_id: 'test-session',
+      board_name: 'Most Successful Hunters',
+      limit: '5',
+    });
+  });
+
+  it('reads the spots board as Location rows', async () => {
+    const fetchMock = mockFetch(200, { leaders: ALL_LOCATIONS });
+
+    expect(await getSpotLeaderboard(session, 5)).toEqual(ALL_LOCATIONS);
+    expect(sentBody(fetchMock)).toMatchObject({ board_name: 'Most Hearted Locations', limit: '5' });
+  });
+
+  it('turns a missing name or photo into an empty string', async () => {
+    mockFetch(200, { leaders: [{ id: 1, name: null, photoUri: null, hearts: 0, submitter: 'tester' }] });
+
+    expect(await getSpotLeaderboard(session)).toEqual([
+      { id: 1, name: '', photoUri: '', hearts: 0, submitter: 'tester' },
+    ]);
+  });
+
+  it('rejects rows in the wrong shape', async () => {
+    mockFetch(200, { leaders: [{ username: 'maya_r', score: 12 }] });
+    await expect(getSpotLeaderboard(session)).rejects.toMatchObject({
+      message: 'The server returned an invalid leaderboard response.',
+    });
+
+    mockFetch(200, { leaders: { maya_r: 12 } });
+    await expect(getHunterLeaderboard(session)).rejects.toMatchObject({
+      message: 'The server returned an invalid leaderboard response.',
+    });
+  });
+});
 
 describe('getPostedSpots', () => {
   it('asks for every location on the Most Hearted Locations board', async () => {
@@ -49,14 +337,5 @@ describe('getPostedSpots', () => {
     mockFetch(401, { message: 'Session expired for uid 4' });
 
     await expect(getPostedSpots(session)).rejects.toMatchObject({ name: 'ApiError', status: 401 });
-  });
-
-  it('reports a network failure as status 0', async () => {
-    globalThis.fetch = jest.fn(async () => {
-      throw new TypeError('Network request failed');
-    }) as unknown as typeof fetch;
-
-    await expect(getPostedSpots(session)).rejects.toEqual(expect.any(ApiError));
-    await expect(getPostedSpots(session)).rejects.toMatchObject({ status: 0 });
   });
 });

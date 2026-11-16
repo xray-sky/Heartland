@@ -4,7 +4,7 @@ import { Alert } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { PLACEHOLDER_FOUND_SPOTS } from '@/data/mockProfile';
-import { API_BASE_URL, getPostedSpots, type LocationRecord } from '@/lib/api';
+import { API_BASE_URL, getPostedSpots, type Hunt } from '@/lib/api';
 import { clearSession, getSession, setSession } from '@/lib/session';
 
 // Drives the real routes in src/app through the Me tab's stack (Me → User Settings).
@@ -15,7 +15,7 @@ let router: RenderRouterResult;
 jest.mock('@/lib/api', () => ({ ...jest.requireActual('@/lib/api'), getPostedSpots: jest.fn() }));
 const mockGetPostedSpots = getPostedSpots as jest.MockedFunction<typeof getPostedSpots>;
 
-const MY_SPOTS: LocationRecord[] = [
+const MY_SPOTS: Hunt[] = [
   { id: 7, name: 'Gas Works', photoUri: 'https://bucket/gas.jpg', hearts: 90, submitter: 'tester' },
   { id: 9, name: 'Fremont Rocket', photoUri: 'https://bucket/rocket.jpg', hearts: 4, submitter: 'tester' },
 ];

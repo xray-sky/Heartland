@@ -10,7 +10,7 @@ import { SegmentedToggle, type SegmentedOption } from '@/components/SegmentedTog
 import { StampBook } from '@/components/StampBook';
 import { gearInner, gearOuter } from '@/constants/figmaSvgs';
 import { colors, fontSizes, profile as layout, radii, spacing, stampBook } from '@/constants/theme';
-import { clearSession } from '@/lib/session';
+import { redirectToLogin } from '@/lib/authRedirect';
 import { useProfile, type Profile } from '@/lib/useProfile';
 
 type ProfileView = 'spots' | 'finds';
@@ -52,8 +52,7 @@ export default function MeScreen() {
   // Expired or missing session: drop it and go back to Login.
   useEffect(() => {
     if (unauthorized) {
-      clearSession();
-      router.replace('/login');
+      redirectToLogin();
     }
   }, [unauthorized]);
 

@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import MeScreen from '@/app/(tabs)/me/index';
 import UserSettingsScreen from '@/app/(tabs)/me/settings';
 import { PLACEHOLDER_FOUND_SPOTS } from '@/data/mockProfile';
-import { API_BASE_URL, ApiError, getPostedSpots, type LocationRecord } from '@/lib/api';
+import { API_BASE_URL, ApiError, getPostedSpots, type Hunt } from '@/lib/api';
 import { clearSession, getSession, setSession } from '@/lib/session';
 
 // Screen-level tests with a mocked router. me-stack.test.tsx covers the same flows
@@ -21,7 +21,7 @@ const mockGetPostedSpots = getPostedSpots as jest.MockedFunction<typeof getPoste
 const signedIn = { username: 'tester', sessionId: 'test-session', expires: '2099-01-01T00:00:00Z' };
 
 // What getPostedSpots returns for 'tester': Location JSON, real hearts, no find counts.
-const MY_SPOTS: LocationRecord[] = [
+const MY_SPOTS: Hunt[] = [
   { id: 7, name: 'Gas Works', photoUri: 'https://bucket/gas.jpg', hearts: 90, submitter: 'tester' },
   { id: 9, name: 'Fremont Rocket', photoUri: 'https://bucket/rocket.jpg', hearts: 4, submitter: 'tester' },
 ];
@@ -53,7 +53,7 @@ afterEach(() => clearSession());
 describe('Me screen', () => {
   it('shows a loading state, then the username and real totals', async () => {
     // Hold the request open so the loading state can be seen.
-    let finish: (spots: LocationRecord[]) => void = () => {};
+    let finish: (spots: Hunt[]) => void = () => {};
     mockGetPostedSpots.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
     await render(<MeScreen />);
 

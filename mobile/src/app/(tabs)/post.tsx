@@ -6,6 +6,7 @@ import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError, submitSpot } from '@/lib/api';
+import { handleUnauthorized } from '@/lib/authRedirect';
 import { getSession } from '@/lib/session';
 import { colors, fontSizes, fontWeights, radii, spacing, tabBar } from '@/constants/theme';
 
@@ -118,6 +119,9 @@ export default function PostScreen() {
       setCameraReady(false);
       setPosted(true);
     } catch (caught) {
+      if (handleUnauthorized(caught)) {
+        return;
+      }
       setError(caught instanceof ApiError ? caught.message : 'Could not post this spot. Please try again.');
     } finally {
       setSubmitting(false);

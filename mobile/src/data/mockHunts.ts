@@ -1,27 +1,9 @@
 // Mock data shaped exactly like the backend's POST /nearby response.
 
-export type Hunt = {
-  id: number;
-  // May be an empty string; show "Untitled spot" in the UI.
-  name: string;
-  // Relative path or URL from the server (see lib/huntPhoto.ts).
-  photoUri: string;
-  hearts: number;
-  // Uploader's username.
-  submitter: string;
-  // Client-side extras: pending backend support, /nearby doesn't return these yet.
-  // Only use them in the UI when present.
-  distanceMiles?: number;
-  radiusMiles?: number;
-};
+import type { Hunt, NearbyResponse } from '@/lib/api';
 
-export type NearbyResponse = {
-  count: number;
-  locations: Hunt[];
-  completed_count: number;
-  // Ids of hunts this user has already found. They are still included in `locations`.
-  completed: number[];
-};
+// The types live in lib/api.ts; re-exported so existing imports keep working.
+export type { Hunt, NearbyResponse };
 
 let currentNearbyResponse: NearbyResponse | null = null;
 
