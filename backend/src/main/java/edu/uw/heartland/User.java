@@ -19,6 +19,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -308,11 +309,66 @@ public class User {
   /**
    * User's search start time.
    *
-   * @return true if the user is currently attempting a location search; otherwise false.
+   * @return start time of most recent search attempt. meaningless if searching() is false.
    */
 
   public Timestamp startTime() {
     return searchStartTime;
+  }
+
+  /**
+   * User's total hearts from all submitted locations.
+   *
+   * @throws SQLException on database fault.
+   */
+
+  public Integer totalHearts() throws NoRecordException, SQLException {
+    return Location.userHearts(id);
+  }
+
+  /**
+   * User's full search history.
+   *
+   * @return list of Location/Search hybrid objects.
+   * @throws SQLException on database fault.
+   */
+
+  public List<Map<String, Object>> searchHistory() throws SQLException {
+    return Search.history(id);
+  }
+
+  /**
+   * User's top five quickest search completions.
+   *
+   * @return list of Location/Search hybrid objects.
+   * @throws SQLException on database fault.
+   */
+
+  public List<Map<String, Object>> topFiveFastestFinds() throws SQLException {
+    return Search.topFiveFastest(id);
+  }
+
+  /**
+   * User's top five most hearted location submissions.
+   *
+   * @return list of Locations.
+   * @throws NoRecordException if there is no location. Should never be possible.
+   * @throws SQLException on database fault.
+   */
+
+  public List<Location> topFiveMostHearted() throws NoRecordException, SQLException {
+    return Location.topFiveMostHearted(id);
+  }
+
+  /**
+   * User's five most recently completed searches.
+   *
+   * @return list of Location/Search hybrid objects.
+   * @throws SQLException on database fault.
+   */
+
+  public List<Map<String, Object>> topFiveMostRecent() throws SQLException {
+    return Search.topFiveMostRecent(id);
   }
 
   /**
@@ -337,6 +393,17 @@ public class User {
 
   public List<Integer> trophyLocations() throws SQLException {
     return Search.trophyLocations(id);
+  }
+
+  /**
+   * User's ranking (by completed searches).
+   *
+   * @return numerical ranking - number of completed searches vs. all users.
+   * @throws SQLException on database fault.
+   */
+
+  public Integer rank() throws NoRecordException, SQLException {
+    return Search.ranking(id);
   }
 
   /**
