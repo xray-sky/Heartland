@@ -12,8 +12,10 @@ import edu.uw.heartland.RdsAuth;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.Properties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.sqlite.SQLiteConfig;
 import software.amazon.awssdk.core.exception.SdkException;
 
 /**
@@ -24,10 +26,14 @@ import software.amazon.awssdk.core.exception.SdkException;
 
 public class ConnectionManager {
   private static final Logger logger = LoggerFactory.getLogger(ConnectionManager.class);
+  private static final Properties sqliteConfig = sqliteSetProps();
+  private static final long awsRdsTokenLife = 14 * 60000; // 14 minutes, in ms
   private final String awsRdsHostname;
   private final int dbPort;
   private final String dbUser;
   private final String uri;
+  private long tokenCreationTime = 0;
+  private String awsRdsToken;
   private Connection con;
 
   /**
@@ -55,17 +61,17 @@ public class ConnectionManager {
   public Connection connect() throws SQLException {
     if (uri.startsWith("jdbc:sqlite:")) {
       try {
-        con = DriverManager.getConnection(uri);
+        con = DriverManager.getConnection(uri, sqliteConfig);
         logger.debug("Successfully connected to database: {}", uri);
       } catch (SQLException e) {
         logger.error("Failed to connect to SQLite database: {}", uri, e);
         throw e;
       }
 
-    } else if (uri.startsWith("jdbc:postgresql:")) {
+    } else if (uri.startsWith("jdbc:postgresql:aws://")) {
       try {
         String token = RdsAuth.generateToken(awsRdsHostname, dbPort, dbUser);
-        con = DriverManager.getConnection(uri, dbUser, token);
+        con = DriverManager.getConnection(uri, dbUser, awsRdsGetToken());
         logger.debug("Successfully connected to database: {}", uri);
 
       } catch (SdkException e) {
@@ -73,7 +79,7 @@ public class ConnectionManager {
         throw new SQLException("AWS authentication failed", e);
 
       } catch (SQLException e) {
-        logger.error("Failed to connect to PostgreSQL database: {}", uri, e);
+        logger.error("Failed to connect to RDS PostgreSQL database: {}", uri, e);
         throw e;
       }
 
@@ -95,5 +101,30 @@ public class ConnectionManager {
       logger.error("ConnectionManager: failed to disconnect from URI {}: {}",
           uri, e.getMessage(), e);
     }
+  }
+
+  // memoize the RDS token, to avoid re-generating a new one every connection.
+  // presumably it is expensive to do so. by default they last for 15 minutes.
+  // it's also expensive to reconnect on every query, but this is more complex
+  // to manage with connection pooling, etc. TODO:
+  // https://aws.amazon.com/blogs/database/configure-aws-advanced-jdbc-wrapper-connection-pooling-with-the-assistant/
+
+  private String awsRdsGetToken() {
+    long now = System.currentTimeMillis();
+    if (now - tokenCreationTime > awsRdsTokenLife) {
+      logger.info("AWS RDS Token renewal at {}", now);
+      // expires soon. get a new one.
+      awsRdsToken = RdsAuth.generateToken(awsRdsHostname, dbPort, dbUser);
+      tokenCreationTime = now;
+    }
+    return awsRdsToken;
+  }
+
+  // sqlite - enforce foreign key constraints, plus any other config
+
+  private static final Properties sqliteSetProps() {
+    SQLiteConfig config = new SQLiteConfig();
+    config.enforceForeignKeys(true);
+    return config.toProperties();
   }
 }
