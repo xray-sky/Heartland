@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
+import * as Location from 'expo-location';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
@@ -12,6 +13,8 @@ import { colors, fontSizes, nearbyHunts, spacing } from '@/constants/theme';
 import { getVisibleHunts, type Hunt } from '@/data/mockHunts';
 import { shuffle } from '@/lib/shuffle';
 import { useNearbyHunts } from '@/lib/useNearbyHunts';
+import { ApiError, beginHunt } from '@/lib/api';
+import { getSession } from '@/lib/session';
 
 // Puts hunts in the order of `order` (hunt ids). Hunts not in it keep their place at the end.
 function inOrder(hunts: Hunt[], order: number[]): Hunt[] {
@@ -37,6 +40,36 @@ export default function NearbyHuntsScreen() {
     const remaining = [...hunts.slice(topIndex), ...hunts.slice(0, topIndex)];
     setOrder(shuffle(remaining).map((hunt) => hunt.id));
     setTopIndex(0);
+  };
+
+  const startHunt = async () => {
+    if (top == null) return;
+
+    const session = getSession();
+    if (session == null) {
+      Alert.alert('Unable to start hunt', 'Sign in again to start this hunt.');
+      return;
+    }
+
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== 'granted') {
+        Alert.alert('Location access required', 'Allow location access to start this hunt.');
+        return;
+      }
+
+      const position = await Location.getCurrentPositionAsync({});
+      await beginHunt(session, top.id);
+      router.push(
+        `/hunts/${top.id}?startLatitude=${position.coords.latitude}&startLongitude=${position.coords.longitude}`,
+      );
+    } catch (caught) {
+      if (caught instanceof ApiError) {
+        Alert.alert('Unable to start hunt', caught.message);
+      } else {
+        Alert.alert('Unable to get location', 'Could not determine your location. The hunt was not started.');
+      }
+    }
   };
 
   return (
@@ -65,7 +98,7 @@ export default function NearbyHuntsScreen() {
             <Button
               label="Start the hunt"
               size="large"
-              onPress={() => router.push(`/hunts/${top.id}`)}
+              onPress={() => void startHunt()}
               style={styles.start}
             />
           </View>

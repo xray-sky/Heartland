@@ -22,7 +22,17 @@ jest.mock('react-native-maps', () => {
       this.props.onMapReady?.();
     }
     render() {
-      return React.createElement(View, { testID: 'map-view', style: this.props.style }, this.props.children);
+      return React.createElement(
+        View,
+        {
+          testID: 'map-view',
+          style: this.props.style,
+          initialRegion: this.props.initialRegion,
+          showsUserLocation: this.props.showsUserLocation,
+          scrollEnabled: this.props.scrollEnabled,
+        },
+        this.props.children,
+      );
     }
   }
   const Circle = (props) => React.createElement(View, { testID: 'map-circle', ...props });
