@@ -39,7 +39,7 @@ If the account is created successfully, you will automatically be logged in.
 ## Playing Heartland
 
 There are four icons at the bottom of the screen. Select one to change the current
-game mode:
+display:
 
 ### Discover
 
@@ -92,8 +92,8 @@ You may not hunt for your own locations.
 
 ### Ranks
 
-See the top players in various categories, and where you rank in relation.
+See the top players in various categories such as spots found and spots posted, and where you rank in relation with other users.
 
 ### Me
 
-View your player profile information, or change your password.
+View your player profile information, change your username or password, log out, or report feedback.
