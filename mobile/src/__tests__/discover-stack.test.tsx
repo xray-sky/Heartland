@@ -57,6 +57,17 @@ async function openActiveHunt() {
   expect(router.getPathname()).toBe('/hunts/31');
 }
 
+// Presses Shuffle with Math.random stubbed to 0. The visible hunts are 31, 34, 21, and
+// Fisher-Yates with every pick 0 turns them into 34, 21, 31.
+async function pressShuffle() {
+  const random = jest.spyOn(Math, 'random').mockReturnValue(0);
+  try {
+    await fireEvent.press(screen.getByRole('button', { name: 'Shuffle' }));
+  } finally {
+    random.mockRestore();
+  }
+}
+
 function expectDiscoverTabSelected() {
   expect(screen.getByRole('tab', { name: 'Discover' }).props.accessibilityState).toEqual({ selected: true });
 }
@@ -88,22 +99,29 @@ describe('Discover stack', () => {
     expectDiscoverTabSelected();
   });
 
-  it('Skip brings the next card forward and loops round', async () => {
+  it('shows Shuffle instead of Skip, and the swipe hint under the stack', async () => {
     await openNearbyHunts();
-    expect(screen.getByText('1 of 3')).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
-    expect(screen.getByText('2 of 3')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Shuffle' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
+    expect(screen.getByText('Swipe to see next')).toBeOnTheScreen();
+  });
 
-    for (let i = 0; i < 2; i++) {
-      await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
-    }
+  it('Shuffle reorders the cards', async () => {
+    await openNearbyHunts();
+    const photo = (id: number) => `Photo of ${huntDisplayName(findHunt(String(id))!)}`;
+    const order = () => screen.getAllByLabelText(/^Photo of /).map((image) => image.props.accessibilityLabel);
+    // Back cards render first, so this reads bottom to top: 21, 34, then 31 on top.
+    expect(order()).toEqual([photo(21), photo(34), photo(31)]);
+
+    await pressShuffle();
+    expect(order()).toEqual([photo(31), photo(21), photo(34)]);
     expect(screen.getByText('1 of 3')).toBeOnTheScreen();
   });
 
   it('Start the hunt opens Active Hunt for the top card inside the Discover tab', async () => {
     await openNearbyHunts();
-    await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+    await pressShuffle();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Start the hunt' }));
     expect(await screen.findByText('Active Hunt')).toBeOnTheScreen();
@@ -155,8 +173,8 @@ describe('Discover stack', () => {
 
   it('Found It reveals the postcard of the hunt that was started', async () => {
     await openNearbyHunts();
-    // Start the second hunt, not the first, so a wrong lookup can't pass by accident.
-    await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+    // Shuffle so the hunt started isn't the first one, and a wrong lookup can't pass by accident.
+    await pressShuffle();
     await fireEvent.press(screen.getByRole('button', { name: 'Start the hunt' }));
     expect(await screen.findByText('Active Hunt')).toBeOnTheScreen();
     const started = findHunt(router.getPathname().split('/').pop())!;

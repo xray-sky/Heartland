@@ -1,6 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
-import { colors, fontSizes, fontWeights, nearbyHunts, radii, spacing } from '@/constants/theme';
+import { colors, fontSizes, fontWeights } from '@/constants/theme';
 
 type Props = {
   // 1-based position of the top card.
@@ -8,39 +8,20 @@ type Props = {
   total: number;
 };
 
-// "1 of 12 · swipe ↔ to shuffle"
+// "1 of 12"
 export function StackCounter({ position, total }: Props) {
   return (
-    <View style={styles.row}>
-      <Text style={styles.count}>
-        {position} of {total}
-      </Text>
-      <View style={styles.dot} />
-      <Text style={styles.hint}>swipe ↔ to shuffle</Text>
-    </View>
+    <Text style={styles.count}>
+      {position} of {total}
+    </Text>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-  },
   count: {
+    textAlign: 'center',
     fontSize: fontSizes.small,
     fontWeight: fontWeights.semibold,
     color: colors.maroon,
-  },
-  dot: {
-    width: nearbyHunts.counterDot,
-    height: nearbyHunts.counterDot,
-    borderRadius: radii.hairline,
-    backgroundColor: colors.line,
-  },
-  hint: {
-    fontSize: fontSizes.small,
-    color: colors.muted,
   },
 });

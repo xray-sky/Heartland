@@ -258,7 +258,7 @@ export const huntStack = {
   ],
   // Room left under the lowest card (Figma: 500 - 26 - 433).
   bottomRoom: 41,
-  // Swipe further than this (pt) to skip; the card then flies this far off.
+  // Swipe further than this (pt) to move to the next hunt; the card then flies this far off.
   swipeThreshold: 100,
   flyOutDistance: 500,
   // Degrees of tilt per pt dragged.
@@ -269,9 +269,8 @@ export const huntStack = {
 } as const;
 
 export const nearbyHunts = {
-  skipWidth: 110,
+  shuffleWidth: 110,
   actionsGap: 12,
-  counterDot: 4,
 } as const;
 
 // Active Hunt: hunt card in the map's top-left corner, actions along its bottom edge.
