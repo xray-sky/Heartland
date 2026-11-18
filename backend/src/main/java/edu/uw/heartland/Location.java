@@ -95,6 +95,68 @@ public class Location {
   }
 
   /**
+   * Retrieve a user's top 5 most hearted locations, most hearted first.
+   *
+   * @param uid User's numeric id.
+   * @return List of most hearted locations among those submitted by user.
+   * @throws NoRecordException if there is no location with this id (should never happen).
+   * @throws SQLException on database fault.
+   */
+
+  public static List<Location> topFiveMostHearted(final Integer uid)
+      throws NoRecordException, SQLException {
+    List<Location> top = new ArrayList<>();
+    Connection dbcon = Heartland.config().db().connect();
+    String locationQuery = "SELECT id FROM Locations WHERE submitter = ? "
+        + "ORDER BY hearts DESC LIMIT 5";
+
+    try {
+      PreparedStatement ps = dbcon.prepareStatement(locationQuery);
+      ps.setInt(1, uid);
+      ResultSet locationResult = ps.executeQuery();
+
+      if (locationResult.isBeforeFirst()) {
+        while (locationResult.next()) {
+          top.add(new Location(locationResult.getInt("id")));
+        }
+      }
+    } finally {
+      dbcon.close();
+    }
+    return top;
+  }
+
+  /**
+   * Retrieve a user's total hearts.
+   *
+   * @param uid User's numeric id.
+   * @return total hearts earned by all locations submitted by user.
+   * @throws NoRecordException if there is no location with this id (should never happen).
+   * @throws SQLException on database fault.
+   */
+
+  public static Integer userHearts(final Integer uid)
+      throws NoRecordException, SQLException {
+    Integer total = 0;
+    Connection dbcon = Heartland.config().db().connect();
+    String locationQuery = "SELECT SUM(hearts) AS total FROM Locations WHERE submitter = ?";
+
+    try {
+      PreparedStatement ps = dbcon.prepareStatement(locationQuery);
+      ps.setInt(1, uid);
+      ResultSet locationResult = ps.executeQuery();
+
+      if (locationResult.isBeforeFirst()) {
+        locationResult.next();
+        total = locationResult.getInt("total");
+      }
+    } finally {
+      dbcon.close();
+    }
+    return total;
+  }
+
+  /**
    * Construct a new Location object from location data in the database.
    *
    * @param id numeric id of the location (primary key).

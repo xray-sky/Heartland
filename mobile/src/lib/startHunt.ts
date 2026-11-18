@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Alert } from 'react-native';
 
-import { clearActiveHunt, getActiveHunt, setActiveHunt } from '@/lib/activeHunt';
+import { clearActiveHunt, getActiveHunt, getStartLocation, setActiveHunt, type Coords } from '@/lib/activeHunt';
 import {
   AlreadyHuntingError,
   ApiError,
@@ -17,8 +17,14 @@ import { handleUnauthorized } from '@/lib/authRedirect';
 export const ALREADY_FOUND = "You've already found this spot";
 export const OWN_SPOT = 'This is your own spot';
 
+// Active Hunt reads the start position from the URL to centre its map (see ActiveHuntMap).
 function openActiveHunt(id: number) {
-  router.push(`/hunts/${id}`);
+  const start = getStartLocation(id);
+  router.push(
+    start == null
+      ? `/hunts/${id}`
+      : `/hunts/${id}?startLatitude=${start.latitude}&startLongitude=${start.longitude}`,
+  );
 }
 
 // The hunt the player is already on, if the app can tell. The server's reply names the hunt
@@ -31,19 +37,25 @@ function huntInProgress(error: AlreadyHuntingError, requested: Hunt): number | n
   return getActiveHunt()?.id ?? null;
 }
 
-// "Start the hunt": POST /begin, then Active Hunt. Resolves once the player has moved on or
-// seen a message, so the caller can show a loading state until then.
-export async function startHunt(session: Session, hunt: Hunt, { retrying = false } = {}): Promise<void> {
+// "Start the hunt": POST /begin, then Active Hunt. `startLocation` is where the player is now;
+// Active Hunt's map circles it. Resolves once the player has moved on or seen a message, so
+// the caller can show a loading state until then.
+export async function startHunt(
+  session: Session,
+  hunt: Hunt,
+  startLocation: Coords,
+  { retrying = false } = {},
+): Promise<void> {
   try {
     await beginHunt(session, hunt.id);
-    setActiveHunt(hunt);
+    setActiveHunt(hunt, startLocation);
     openActiveHunt(hunt.id);
   } catch (caught) {
     if (handleUnauthorized(caught)) {
       return;
     }
     if (caught instanceof AlreadyHuntingError && !retrying) {
-      offerResumeOrSwitch(session, hunt, huntInProgress(caught, hunt));
+      offerResumeOrSwitch(session, hunt, startLocation, huntInProgress(caught, hunt));
       return;
     }
     if (caught instanceof GameRuleError) {
@@ -56,7 +68,7 @@ export async function startHunt(session: Session, hunt: Hunt, { retrying = false
   }
 }
 
-function offerResumeOrSwitch(session: Session, hunt: Hunt, inProgressId: number | null) {
+function offerResumeOrSwitch(session: Session, hunt: Hunt, startLocation: Coords, inProgressId: number | null) {
   const switchHunts = async () => {
     try {
       await abandonHunt(session);
@@ -71,7 +83,7 @@ function offerResumeOrSwitch(session: Session, hunt: Hunt, inProgressId: number 
       }
     }
     clearActiveHunt();
-    await startHunt(session, hunt, { retrying: true });
+    await startHunt(session, hunt, startLocation, { retrying: true });
   };
 
   Alert.alert(

@@ -1,12 +1,12 @@
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
+import { ActiveHuntMap } from '@/components/ActiveHuntMap';
 import { Button } from '@/components/Button';
 import { HuntNotFound } from '@/components/HuntNotFound';
 import { HuntThumb } from '@/components/HuntThumb';
-import { MapPlaceholder } from '@/components/MapPlaceholder';
 import { Screen } from '@/components/Screen';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { activeHunt, colors, fontSizes, nearbyHunts, spacing } from '@/constants/theme';
@@ -52,10 +52,18 @@ function confirmAbandon() {
 }
 
 export default function ActiveHuntScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // startLatitude/startLongitude: where the player started (see lib/startHunt.ts). Missing
+  // after an app restart, and ActiveHuntMap says so instead of drawing the circle.
+  const { id, startLatitude, startLongitude } = useLocalSearchParams<{
+    id: string;
+    startLatitude?: string;
+    startLongitude?: string;
+  }>();
   const hunt = findHunt(id);
   const [checking, setChecking] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // Blocks a second /verify from a double tap before `checking` disables the button.
+  const verifying = useRef(false);
 
   if (hunt == null) {
     return (
@@ -66,13 +74,25 @@ export default function ActiveHuntScreen() {
     );
   }
 
+  const startingLocation =
+    startLatitude != null &&
+    startLongitude != null &&
+    Number.isFinite(Number(startLatitude)) &&
+    Number.isFinite(Number(startLongitude))
+      ? { latitude: Number(startLatitude), longitude: Number(startLongitude) }
+      : null;
+
   // "Found it!": sends a high-accuracy GPS fix to /verify. 200 → Found It with the time taken.
   const checkFound = async () => {
+    if (verifying.current) {
+      return;
+    }
     const session = getSession();
     if (session == null) {
       redirectToLogin();
       return;
     }
+    verifying.current = true;
     setChecking(true);
     setMessage(null);
     try {
@@ -100,6 +120,7 @@ export default function ActiveHuntScreen() {
         setMessage("Couldn't get your location. Please try again.");
       }
     } finally {
+      verifying.current = false;
       setChecking(false);
     }
   };
@@ -107,7 +128,7 @@ export default function ActiveHuntScreen() {
   return (
     <Screen>
       <ScreenTitle title="Active Hunt" />
-      <MapPlaceholder view="hunt" style={styles.map}>
+      <ActiveHuntMap startingLocation={startingLocation} style={styles.map}>
         <HuntThumb hunt={hunt} style={styles.thumb} />
         <View style={styles.actions}>
           <Button
@@ -126,7 +147,7 @@ export default function ActiveHuntScreen() {
             style={styles.action}
           />
         </View>
-      </MapPlaceholder>
+      </ActiveHuntMap>
       {message != null && (
         <Text style={styles.message} role="alert">
           {message}

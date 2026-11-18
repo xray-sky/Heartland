@@ -11,6 +11,7 @@ import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
 import java.sql.SQLException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,6 +25,33 @@ public final class UserController {
 
   // this class is not instantiable
   private UserController() {}
+
+  /**
+   * /history route handler.
+   *
+   * @param ctx associated Context object
+   * @throws AuthException on any kind of authentication failure.
+   *     No such user, wrong password, locked account, failure to insert session, etc.
+   * @throws NoRecordException if there is no user with this name (request error)
+   *     or if there is no user with this id (auth error - should never happen).
+   * @throws SQLException on database fault.
+   */
+
+  public static void history(Context ctx)
+      throws AuthException, NoRecordException, SQLException {
+    Map<String, String> request = new HashMap<>();
+    ctx.res().setHeader("Content-Type", "application/json");
+
+    request = JsonUtil.parseJson(ctx.body());
+    User u = new User(Session.validate(request.get("session_id")));
+
+    List<Map<String, Object>> history = u.searchHistory();
+
+    Map<String, Object> reply = new HashMap<>();
+    reply.put("count", history.size());
+    reply.put("history", history);
+    ctx.result(JsonUtil.makeJson(reply)).status(HttpStatus.OK);
+  }
 
   /**
    * /join route handler.
@@ -102,6 +130,63 @@ public final class UserController {
     User u = new User(Session.validate(request.get("session_id")));
 
     Session.purge(u.id());
+    ctx.result("{}").status(HttpStatus.OK);
+  }
+
+  /**
+   * /profile route handler.
+   *
+   * @param ctx associated Context object
+   * @throws AuthException on any kind of authentication failure.
+   *     No such user, wrong password, locked account, failure to insert session, etc.
+   * @throws NoRecordException if there is no user with this name (request error)
+   *     or if there is no user with this id (auth error - should never happen).
+   * @throws SQLException on database fault.
+   */
+
+  public static void profile(Context ctx)
+      throws AuthException, NoRecordException, SQLException {
+    Map<String, String> request = new HashMap<>();
+    ctx.res().setHeader("Content-Type", "application/json");
+
+    request = JsonUtil.parseJson(ctx.body());
+    User u = new User(Session.validate(request.get("session_id")));
+    User v = new User(request.get("username"));
+
+    Map<String, Object> reply = new HashMap<>();
+    reply.put("name", v.name());
+    reply.put("total_completed", v.trophyLocations().size());
+    reply.put("search_rank", v.rank());
+    reply.put("total_hearts", v.totalHearts());
+    reply.put("most_hearted", v.topFiveMostHearted());
+    reply.put("recently_completed", v.topFiveMostRecent());
+    reply.put("quickest_completed", v.topFiveFastestFinds());
+    ctx.result(JsonUtil.makeJson(reply)).status(HttpStatus.OK);
+  }
+
+  /**
+   * /password route handler. Updates user passwords. Invokes /logout (invalidates
+   * existing session tokens) as a side effect of successful update.
+   *
+   * @param ctx associated Context object
+   * @throws AuthException on any kind of authentication failure.
+   *     No such user, wrong password, locked account, failure to insert session, etc.
+   *     <b>Also if new password does not meet complexity requirements.</b>
+   * @throws NoRecordException if there is no user with this id (should never happen).
+   * @throws SQLException on database fault.
+   */
+
+  public static void password(Context ctx)
+      throws AuthException, NoRecordException, SQLException {
+    Map<String, String> request = new HashMap<>();
+    ctx.res().setHeader("Content-Type", "application/json");
+
+    request = JsonUtil.parseJson(ctx.body());
+    User u = new User(Session.validate(request.get("session_id")));
+
+    u.setPassword(request.get("password"));
+    Session.purge(u.id());
+
     ctx.result("{}").status(HttpStatus.OK);
   }
 

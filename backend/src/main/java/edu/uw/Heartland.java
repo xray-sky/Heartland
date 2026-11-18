@@ -108,9 +108,12 @@ public final class Heartland {
       //       location insert, probably several potential error cases here for
       //       multiple routes
 
+      config.routes.post("/history", UserController::history);
       config.routes.post("/join", UserController::join);
       config.routes.post("/login", UserController::login);
       config.routes.post("/logout", UserController::logout);
+      config.routes.post("/profile", UserController::profile);
+      config.routes.post("/password", UserController::password);
 
       config.routes.post("/abandon", GameplayController::abandon);
       config.routes.post("/begin", GameplayController::begin);

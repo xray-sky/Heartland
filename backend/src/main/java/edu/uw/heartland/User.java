@@ -1,4 +1,6 @@
 // Heartland user class
+//
+// currently hardcoded to bcrypt passwords.
 
 package edu.uw.heartland;
 
@@ -17,6 +19,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -34,6 +37,9 @@ import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder;
 
 public class User {
   private static final Logger logger = LoggerFactory.getLogger(User.class);
+  private static final Integer MIN_PASSWORD_LENGTH = 8;
+  private static final String passwordRejectMessage =
+      "Password must be at least " + MIN_PASSWORD_LENGTH + " characters.";
   private Integer id;
   private String name;
   private String hashAlgo;
@@ -49,12 +55,18 @@ public class User {
    * @param name User's account name.
    * @param password User's tendered password.
    * @return true if creation was successful; otherwise false.
+   * @throws AuthException if the password is not strong enough.
    * @throws DuplicateRecordException in the event there is already a user with the same name.
    * @throws SQLException on database fault.
    */
 
   public static Boolean create(final String name, final String password)
-      throws DuplicateRecordException, SQLException {
+      throws AuthException, DuplicateRecordException, SQLException {
+
+    // password quality enforcement
+    if (!strongPassword(password)) {
+      throw new AuthException(passwordRejectMessage);
+    }
 
     // check availability first; that way we can identify duplicate user
     // separate from some other failure to insert
@@ -297,11 +309,66 @@ public class User {
   /**
    * User's search start time.
    *
-   * @return true if the user is currently attempting a location search; otherwise false.
+   * @return start time of most recent search attempt. meaningless if searching() is false.
    */
 
   public Timestamp startTime() {
     return searchStartTime;
+  }
+
+  /**
+   * User's total hearts from all submitted locations.
+   *
+   * @throws SQLException on database fault.
+   */
+
+  public Integer totalHearts() throws NoRecordException, SQLException {
+    return Location.userHearts(id);
+  }
+
+  /**
+   * User's full search history.
+   *
+   * @return list of Location/Search hybrid objects.
+   * @throws SQLException on database fault.
+   */
+
+  public List<Map<String, Object>> searchHistory() throws SQLException {
+    return Search.history(id);
+  }
+
+  /**
+   * User's top five quickest search completions.
+   *
+   * @return list of Location/Search hybrid objects.
+   * @throws SQLException on database fault.
+   */
+
+  public List<Map<String, Object>> topFiveFastestFinds() throws SQLException {
+    return Search.topFiveFastest(id);
+  }
+
+  /**
+   * User's top five most hearted location submissions.
+   *
+   * @return list of Locations.
+   * @throws NoRecordException if there is no location. Should never be possible.
+   * @throws SQLException on database fault.
+   */
+
+  public List<Location> topFiveMostHearted() throws NoRecordException, SQLException {
+    return Location.topFiveMostHearted(id);
+  }
+
+  /**
+   * User's five most recently completed searches.
+   *
+   * @return list of Location/Search hybrid objects.
+   * @throws SQLException on database fault.
+   */
+
+  public List<Map<String, Object>> topFiveMostRecent() throws SQLException {
+    return Search.topFiveMostRecent(id);
   }
 
   /**
@@ -326,6 +393,17 @@ public class User {
 
   public List<Integer> trophyLocations() throws SQLException {
     return Search.trophyLocations(id);
+  }
+
+  /**
+   * User's ranking (by completed searches).
+   *
+   * @return numerical ranking - number of completed searches vs. all users.
+   * @throws SQLException on database fault.
+   */
+
+  public Integer rank() throws NoRecordException, SQLException {
+    return Search.ranking(id);
   }
 
   /**
@@ -399,12 +477,62 @@ public class User {
     update();
   }
 
+  /**
+   * Change a user's password. Can be used to unlock a locked account.
+   *
+   * @param p the new password (plaintext).
+   * @throws AuthException on substandard password.
+   * @throws SQLException on database fault.
+   */
+
+  public void setPassword(final String p) throws AuthException, SQLException {
+    if (!strongPassword(p)) {
+      throw new AuthException(passwordRejectMessage);
+    }
+
+    logger.debug("Resetting password for {} with algorithm {}", name, hashAlgo);
+
+    // set up the encoder based on user's hashAlgo
+    PasswordEncoder encoder;
+    switch (hashAlgo) {
+      case "BCrypt":
+        encoder = bcrypt();
+        break;
+      case "PBKDF2":
+        encoder = pbkdf2();
+        break;
+      default:
+        // any other algo represents a locked account
+        // don't enforce here, allow the reset
+        logger.debug("Unlocking {} account (=> BCrypt)}", name);
+        encoder = bcrypt();
+    }
+
+    passwordHash = encoder.encode(p);
+    update();
+  }
+
   private static BCryptPasswordEncoder bcrypt() {
     return new BCryptPasswordEncoder(); // default 10
   }
 
   private static Pbkdf2PasswordEncoder pbkdf2() {
     return Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8();
+  }
+
+  // password quality checker
+  // so far, the only requirements are that it be at least 8 characters.
+
+  private static Boolean strongPassword(final String p) {
+    if (p == null) {
+      return false;
+    }
+
+    if (p.length() < MIN_PASSWORD_LENGTH) {
+      return false;
+    }
+
+    return true;
   }
 
   // persist current object state to database

@@ -40,7 +40,7 @@ public final class LeaderboardView {
     String leaderQuery = "SELECT U.name AS name, COUNT(S.loc_id) AS total_found "
         + "FROM Searches AS S INNER JOIN Users AS U ON S.user_id = U.id "
         + "WHERE S.success_flag GROUP BY U.name ORDER BY total_found DESC, U.name ASC";
-    if (n == null || n > 0) {
+    if (n != 0) {
       leaderQuery += " LIMIT ?";
     }
 
@@ -79,30 +79,33 @@ public final class LeaderboardView {
       throws NoRecordException, SQLException {
     List<Map<String, Object>> leaders = new ArrayList<>();
     Connection dbcon = Heartland.config().db().connect();
-    String leaderQuery = "SELECT L.id FROM Locations AS L "
-        + "ORDER BY L.hearts DESC, LOWER(COALESCE(L.name, '')) ASC, L.id ASC";
-    if (n == null || n > 0) {
+    String leaderQuery =
+        "SELECT L.id AS id, L.name AS name, U.name AS username, photo_url, hearts "
+        + "FROM Locations AS L INNER JOIN Users AS U ON L.submitter = U.id "
+        + "ORDER BY hearts DESC";
+    if (n != 0) {
       leaderQuery += " LIMIT ?";
     }
 
     try {
       PreparedStatement ps = dbcon.prepareStatement(leaderQuery);
+
       if (n == null) {
         ps.setInt(1, DEFAULT_LEADERBOARD_DEPTH);
       } else if (n > 0) {
         ps.setInt(1, n);
       }
+
       ResultSet leaderResult = ps.executeQuery();
 
       if (leaderResult.isBeforeFirst()) {
         while (leaderResult.next()) {
-          Location location = new Location(leaderResult.getInt("id"));
           Map<String, Object> leader = new LinkedHashMap<>();
-          leader.put("id", location.getId());
-          leader.put("name", location.getName());
-          leader.put("photoUri", location.getPhotoUri());
-          leader.put("hearts", location.getHearts());
-          leader.put("submitter", location.getSubmitter());
+          leader.put("id", leaderResult.getInt("id"));
+          leader.put("name", leaderResult.getString("name"));
+          leader.put("photoUri", leaderResult.getString("photo_url"));
+          leader.put("hearts", leaderResult.getInt("hearts"));
+          leader.put("submitter", leaderResult.getString("username"));
           leaders.add(leader);
         }
       }

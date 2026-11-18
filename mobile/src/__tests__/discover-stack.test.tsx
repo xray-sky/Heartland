@@ -168,16 +168,45 @@ describe('Discover stack', () => {
     expectDiscoverTabSelected();
   });
 
-  it('Found it! opens the found screen, and Back to Discover returns to the root', async () => {
+  it('Found it! verifies the device location before opening the found screen', async () => {
     await openActiveHunt();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Found it!' }));
     expect(await screen.findByText('You found it!')).toBeOnTheScreen();
     expect(router.getPathname()).toBe('/hunts/31/found');
     expectDiscoverTabSelected();
+    expect(globalThis.fetch).toHaveBeenLastCalledWith(
+      expect.stringMatching(/\/verify$/),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          session_id: 'test-session',
+          latitude: 47.6553,
+          longitude: -122.3035,
+        }),
+      }),
+    );
 
     await fireEvent.press(screen.getByRole('button', { name: 'Back to Discover' }));
     await waitFor(() => expect(router.getPathname()).toBe('/'));
+  });
+
+  it('stays on the active hunt when the server says the location is incorrect', async () => {
+    await openActiveHunt();
+    mockServer({ '/verify': () => ({ status: 404, body: { message: 'Keep looking. It is nearby.' } }) });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Found it!' }));
+    expect(await screen.findByText("Keep looking, you're not close enough yet")).toBeOnTheScreen();
+    expect(router.getPathname()).toBe('/hunts/31');
+  });
+
+  it('Active Hunt shows the map around where the hunt was started', async () => {
+    await openActiveHunt();
+
+    const map = await screen.findByTestId('map-view');
+    expect(map.props.showsUserLocation).toBe(true);
+    expect(map.props.initialRegion).toMatchObject({ latitude: 47.6553, longitude: -122.3035 });
+    expect(screen.getByTestId('map-circle').props.center).toEqual({ latitude: 47.6553, longitude: -122.3035 });
   });
 
   it('Abandon Hunt asks first; Cancel stays, Abandon returns to Discover', async () => {
@@ -270,6 +299,30 @@ describe('Hunt flow (begin, abandon, verify, heart)', () => {
     await waitFor(() => expect(router.getPathname()).toBe('/hunts/31'));
   });
 
+  it('does not call /begin when location access is denied', async () => {
+    await openNearbyHunts();
+    jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValueOnce({ status: 'denied' } as never);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Start the hunt' }));
+    await waitFor(() =>
+      expect(alert).toHaveBeenCalledWith('Location access required', 'Allow location access to start this hunt.'),
+    );
+    expect(sentTo('/begin')).toEqual([]);
+    expect(router.getPathname()).toBe('/hunts');
+    expect(screen.getByRole('button', { name: 'Start the hunt' })).toBeEnabled();
+  });
+
+  it('does not call /begin when the location fix fails', async () => {
+    await openNearbyHunts();
+    jest.mocked(Location.getCurrentPositionAsync).mockRejectedValueOnce(new Error('no fix'));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Start the hunt' }));
+    await waitFor(() =>
+      expect(alert).toHaveBeenCalledWith('Unable to get location', 'Could not determine your location. The hunt was not started.'),
+    );
+    expect(sentTo('/begin')).toEqual([]);
+  });
+
   it('does not open Active Hunt when /begin fails', async () => {
     mockServer({ '/begin': () => ({ status: 500, body: { message: 'Database fault.' } }) });
     await openNearbyHunts();
@@ -314,6 +367,10 @@ describe('Hunt flow (begin, abandon, verify, heart)', () => {
       mockServer({ '/begin': (body) => ({ status: 418, body: { message: String(body.location_id) } }) });
       await backToNearbyHunts();
       await pressShuffle();
+      // Somewhere else now, so Resume can be told apart from a fresh start.
+      jest.mocked(Location.getCurrentPositionAsync).mockResolvedValueOnce({
+        coords: { latitude: 47.7, longitude: -122.4 },
+      } as never);
       await fireEvent.press(screen.getByRole('button', { name: 'Start the hunt' }));
       await waitFor(() =>
         expect(alert).toHaveBeenLastCalledWith(
@@ -331,6 +388,11 @@ describe('Hunt flow (begin, abandon, verify, heart)', () => {
       await chooseInAlert(alert, 'Resume');
       await waitFor(() => expect(router.getPathname()).toBe('/hunts/31'));
       expect(sentTo('/abandon')).toEqual([]);
+      // The map is still centred where hunt 31 was started.
+      expect((await screen.findByTestId('map-view')).props.initialRegion).toMatchObject({
+        latitude: 47.6553,
+        longitude: -122.3035,
+      });
     });
 
     it('"Abandon it and start this one" abandons, begins the new hunt and opens it', async () => {
@@ -341,6 +403,11 @@ describe('Hunt flow (begin, abandon, verify, heart)', () => {
       await waitFor(() => expect(router.getPathname()).toBe('/hunts/34'));
       expect(sentTo('/abandon')).toEqual([{ session_id: 'test-session' }]);
       expect(sentTo('/begin')).toEqual([{ session_id: 'test-session', location_id: 34 }]);
+      // The new hunt's circle is around where it was started.
+      expect((await screen.findByTestId('map-view')).props.initialRegion).toMatchObject({
+        latitude: 47.7,
+        longitude: -122.4,
+      });
     });
 
     it('Cancel stays on Nearby Hunts', async () => {

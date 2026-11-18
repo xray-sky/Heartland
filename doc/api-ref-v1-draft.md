@@ -20,6 +20,26 @@ All methods may additionally return for unspecified error conditions:
 
 ## User Controller
 
+### /history - user's search history (sorted: most recently started, to least)
+
+**POST**
+`{ session_id: [string] }`
+
+#### Returns
+
+* **200 OK** `{ count: [integer], history: [array of location/search hybrid objects] }`
+
+**Note:** Location/Search hybrid object has the following structure.
+
+`{ location_id: [integer],
+          name: [string],
+     photo_uri: [string],
+    start_time: [formatted date string],
+      end_time: [formatted date string],
+  elapsed_time: [integer (seconds)],
+     completed: [boolean],
+         tries: [integer] }`
+
 ### /join - create account
 
 **POST**
@@ -28,6 +48,8 @@ All methods may additionally return for unspecified error conditions:
 #### Returns
 
 * **200 OK** `{ session_id: [string], expires: [date] }`
+* **401 Unauthorized** `{ message: [string] }`
+         <br>Password requirements not met (currently: at least 6 chars)
 * **409 Conflict** `{ message: [string] }`
          <br>Username already exists
 
@@ -52,6 +74,56 @@ All methods may additionally return for unspecified error conditions:
 * **200 OK** `{ }`
 * **401 Unauthorized** `{ message: [string] }`
          <br>Authentication failure
+
+### /profile - user profile info
+
+**POST**
+`{ session_id: [string], username: [string] }`
+
+#### Returns
+
+* **200 OK** `{ name: [string - user name],
+     total_completed: [integer - number of completed searches],
+        total_hearts: [integer - number of hearts received for submitted locations],
+         search_rank: [integer - # of completed searches ranking vs. all users],
+        most_hearted: [array - top 5 most hearted locations submitted by this user],
+  recently_completed: [array - top 5 most recently completed searches by this user],
+  quickest_completed: [array - top 5 most quickly found locations by this user] }`
+
+**Note:** Returned arrays are in sorted order, most to least. There may be at most 5
+elements present, and at minimum 0 (zero).
+
+**Note:** Most Hearted array elements are Locations, as returned by `/location`
+
+**Note:** Most Recently Completed array elements have the following structure.
+
+`{ location_id: [integer],
+          name: [string],
+     photo_uri: [string],
+      end_time: [formatted date string] }`
+
+**Note:** Quickest Completed array elements have the following structure.
+
+`{ location_id: [integer],
+          name: [string],
+     photo_uri: [string],
+  elapsed_time: [integer (seconds)] }`
+
+### /password - change user password
+
+**POST**
+`{ session_id: [string], password: [string] }`
+
+**Note:** user is logged out (existing session token(s) invalidated) on
+successful password change, and must `/login` using new password to obtain
+valid session token.
+
+#### Returns
+
+* **200 OK** `{ }`
+* **401 Unauthorized** `{ message: [string] }`
+         <br>Password requirements not met (currently: at least 8 chars)
+         <br>Authentication failure (as for /login)
 
 ## Gameplay Controller
 
@@ -145,7 +217,7 @@ All methods may additionally return for unspecified error conditions:
 * **406 Not Accepted** `{ message: [string] }`
          <br>error margin too large (location data too vague) - retryable
 
-## (TBD)
+## Leaderboard Controller
 
 #### /leaderboard - leaderboard of users sorted by some metric
 

@@ -1,5 +1,6 @@
+import * as Location from 'expo-location';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
@@ -9,6 +10,7 @@ import { ScreenTitle } from '@/components/ScreenTitle';
 import { StackCounter } from '@/components/StackCounter';
 import { colors, fontSizes, nearbyHunts, spacing } from '@/constants/theme';
 import { getVisibleHunts, type Hunt } from '@/data/mockHunts';
+import type { Coords } from '@/lib/activeHunt';
 import { redirectToLogin } from '@/lib/authRedirect';
 import { getSession } from '@/lib/session';
 import { shuffle } from '@/lib/shuffle';
@@ -22,6 +24,23 @@ function inOrder(hunts: Hunt[], order: number[]): Hunt[] {
     return index === -1 ? order.length : index;
   };
   return [...hunts].sort((a, b) => rank(a) - rank(b));
+}
+
+// Where the player is now, for Active Hunt's map. Shows a message and returns null if
+// location access is denied or the fix fails; the hunt isn't started without it.
+async function currentLocation(): Promise<Coords | null> {
+  try {
+    const permission = await Location.requestForegroundPermissionsAsync();
+    if (permission.status !== 'granted') {
+      Alert.alert('Location access required', 'Allow location access to start this hunt.');
+      return null;
+    }
+    const position = await Location.getCurrentPositionAsync({});
+    return { latitude: position.coords.latitude, longitude: position.coords.longitude };
+  } catch {
+    Alert.alert('Unable to get location', 'Could not determine your location. The hunt was not started.');
+    return null;
+  }
 }
 
 export default function NearbyHuntsScreen() {
@@ -50,7 +69,11 @@ export default function NearbyHuntsScreen() {
     }
     setStarting(true);
     try {
-      await startHunt(session, hunt);
+      const location = await currentLocation();
+      if (location == null) {
+        return;
+      }
+      await startHunt(session, hunt, location);
     } finally {
       setStarting(false);
     }
