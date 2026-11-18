@@ -39,7 +39,7 @@ public final class Config {
   private String dbUri = "jdbc:sqlite:" + DEFAULT_DBFILE;
   private String awsRdsDbName = DEFAULT_RDS_DB_NAME;
   private String awsRdsHostname = "";
-  private String awsS3Bucket = "heartland-photos";
+  private String awsS3Bucket = ""; // "heartland-photos";
   private String dbUser = "melonkuma";
   private String cfile;
 

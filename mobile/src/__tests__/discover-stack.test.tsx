@@ -35,13 +35,24 @@ async function renderAt(initialUrl: string) {
 }
 
 // Already signed in (see beforeEach), so / goes straight to Discover, which loads POST /nearby.
-// The mock must be in place before rendering because Discover fetches on mount.
+// Install the URL-aware mock before rendering because Discover fetches on mount.
 async function openNearbyHunts() {
-  globalThis.fetch = jest.fn(async () => ({
-    ok: true,
-    status: 200,
-    json: async () => mockNearbyResponse,
-  }) as Response) as unknown as typeof fetch;
+  globalThis.fetch = jest.fn(async (input: string | URL | Request) => {
+    const url = String(input);
+    const body = url.endsWith('/nearby')
+        ? mockNearbyResponse
+        : url.endsWith('/begin')
+          ? { start_time: '2026-01-01T00:00:00Z' }
+          : url.endsWith('/verify')
+            ? { elapsed_time: 10 }
+            : { end_time: '2026-01-01T00:00:10Z', elapsed_time: 10 };
+
+    return {
+      ok: true,
+      status: 200,
+      json: async () => body,
+    } as Response;
+  }) as jest.MockedFunction<typeof fetch>;
 
   await renderAt('/');
   await screen.findByText('Hunts nearby');
@@ -55,6 +66,17 @@ async function openActiveHunt() {
   await fireEvent.press(screen.getByRole('button', { name: 'Start the hunt' }));
   expect(await screen.findByText('Active Hunt')).toBeOnTheScreen();
   expect(router.getPathname()).toBe('/hunts/31');
+}
+
+// Presses Shuffle with Math.random stubbed to 0. The visible hunts are 31, 34, 21, and
+// Fisher-Yates with every pick 0 turns them into 34, 21, 31.
+async function pressShuffle() {
+  const random = jest.spyOn(Math, 'random').mockReturnValue(0);
+  try {
+    await fireEvent.press(screen.getByRole('button', { name: 'Shuffle' }));
+  } finally {
+    random.mockRestore();
+  }
 }
 
 function expectDiscoverTabSelected() {
@@ -88,22 +110,29 @@ describe('Discover stack', () => {
     expectDiscoverTabSelected();
   });
 
-  it('Skip brings the next card forward and loops round', async () => {
+  it('shows Shuffle instead of Skip, and the swipe hint under the stack', async () => {
     await openNearbyHunts();
-    expect(screen.getByText('1 of 3')).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
-    expect(screen.getByText('2 of 3')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Shuffle' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
+    expect(screen.getByText('Swipe to see next')).toBeOnTheScreen();
+  });
 
-    for (let i = 0; i < 2; i++) {
-      await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
-    }
+  it('Shuffle reorders the cards', async () => {
+    await openNearbyHunts();
+    const photo = (id: number) => `Photo of ${huntDisplayName(findHunt(String(id))!)}`;
+    const order = () => screen.getAllByLabelText(/^Photo of /).map((image) => image.props.accessibilityLabel);
+    // Back cards render first, so this reads bottom to top: 21, 34, then 31 on top.
+    expect(order()).toEqual([photo(21), photo(34), photo(31)]);
+
+    await pressShuffle();
+    expect(order()).toEqual([photo(31), photo(21), photo(34)]);
     expect(screen.getByText('1 of 3')).toBeOnTheScreen();
   });
 
   it('Start the hunt opens Active Hunt for the top card inside the Discover tab', async () => {
     await openNearbyHunts();
-    await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+    await pressShuffle();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Start the hunt' }));
     expect(await screen.findByText('Active Hunt')).toBeOnTheScreen();
@@ -111,16 +140,42 @@ describe('Discover stack', () => {
     expectDiscoverTabSelected();
   });
 
-  it('Found it! opens the found screen, and Back to Discover returns to the root', async () => {
+  it('Found it! verifies the device location before opening the found screen', async () => {
     await openActiveHunt();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Found it!' }));
     expect(await screen.findByText('You found it!')).toBeOnTheScreen();
     expect(router.getPathname()).toBe('/hunts/31/found');
     expectDiscoverTabSelected();
+    expect(globalThis.fetch).toHaveBeenLastCalledWith(
+      expect.stringMatching(/\/verify$/),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          session_id: 'test-session',
+          latitude: 47.6553,
+          longitude: -122.3035,
+        }),
+      }),
+    );
 
     await fireEvent.press(screen.getByRole('button', { name: 'Back to Discover' }));
     await waitFor(() => expect(router.getPathname()).toBe('/'));
+  });
+
+  it('stays on the active hunt when the server says the location is incorrect', async () => {
+    const alert = jest.spyOn(Alert, 'alert');
+    await openActiveHunt();
+    (globalThis.fetch as jest.Mock).mockImplementationOnce(async () => ({
+      ok: false,
+      status: 404,
+      json: async () => ({ message: 'Keep looking. It is nearby.' }),
+    }));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Found it!' }));
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Not there yet', 'Keep looking. It is nearby.'));
+    expect(router.getPathname()).toBe('/hunts/31');
+    alert.mockRestore();
   });
 
   it('Abandon Hunt asks first; Cancel stays, Abandon returns to Discover', async () => {
@@ -155,8 +210,8 @@ describe('Discover stack', () => {
 
   it('Found It reveals the postcard of the hunt that was started', async () => {
     await openNearbyHunts();
-    // Start the second hunt, not the first, so a wrong lookup can't pass by accident.
-    await fireEvent.press(screen.getByRole('button', { name: 'Skip' }));
+    // Shuffle so the hunt started isn't the first one, and a wrong lookup can't pass by accident.
+    await pressShuffle();
     await fireEvent.press(screen.getByRole('button', { name: 'Start the hunt' }));
     expect(await screen.findByText('Active Hunt')).toBeOnTheScreen();
     const started = findHunt(router.getPathname().split('/').pop())!;

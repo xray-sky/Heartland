@@ -15,7 +15,9 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -73,6 +75,157 @@ public class Search {
   }
 
   /**
+   * Retrieve a user's full search history, most recently started to least.
+   *
+   * @param uid User's numeric id.
+   * @return Full list of user's searches (with location data). Empty if no searches
+   *     started, or no such uid.
+   * @throws SQLException on database fault.
+   */
+
+  public static List<Map<String, Object>> history(final Integer uid) throws SQLException {
+    List<Map<String, Object>> locations = new ArrayList<>();
+    Connection dbcon = Heartland.config().db().connect();
+    String searchQuery = "SELECT loc_id, name, photo_url, "
+        + "start_time, end_time, elapsed, success_flag, num_tries "
+        + "FROM Searches INNER JOIN Locations ON loc_id = id "
+        + "WHERE user_id = ? ORDER BY start_time DESC";
+
+    try {
+      PreparedStatement ps = dbcon.prepareStatement(searchQuery);
+      ps.setInt(1, uid);
+      ResultSet searchResult = ps.executeQuery();
+
+      if (searchResult.isBeforeFirst()) {
+        while (searchResult.next()) {
+          Map<String, Object> locObj = new HashMap<>();
+          locObj.put("location_id", searchResult.getInt("loc_id"));
+          locObj.put("name", searchResult.getString("name"));
+          locObj.put("photo_uri", searchResult.getString("photo_url"));
+          locObj.put("start_time", searchResult.getTimestamp("start_time"));
+          locObj.put("end_time", searchResult.getTimestamp("end_time"));
+          locObj.put("elapsed_time", searchResult.getInt("elapsed"));
+          locObj.put("completed", searchResult.getBoolean("success_flag"));
+          locObj.put("tries", searchResult.getInt("num_tries"));
+          locations.add(locObj);
+        }
+      }
+    } finally {
+      dbcon.close();
+    }
+    return locations;
+  }
+
+  /**
+   * Retrieve a user's search ranking.
+   *
+   * @param uid User's numeric id.
+   * @return user's numerical ranking - number of completed searches vs. all users.
+   * @throws NoRecordException if there is no user corresponding to uid.
+   * @throws SQLException on database fault.
+   */
+
+  public static Integer ranking(final Integer uid)
+      throws NoRecordException, SQLException {
+    Connection dbcon = Heartland.config().db().connect();
+    String searchQuery = "WITH Rankings (uid, rank) AS ("
+        + "WITH Wins (uid, wins) AS ("
+        + "SELECT user_id, COUNT(loc_id) FROM Searches WHERE success_flag"
+        + ") SELECT U.id, RANK() OVER (ORDER BY W.wins DESC) "
+        + "FROM Users AS U LEFT OUTER JOIN Wins AS W ON U.id = W.uid "
+        + ") SELECT rank FROM Rankings WHERE uid = ?";
+
+    Integer rank;
+    try {
+      PreparedStatement ps = dbcon.prepareStatement(searchQuery);
+      ps.setInt(1, uid);
+      ResultSet searchResult = ps.executeQuery();
+
+      if (!searchResult.isBeforeFirst()) {
+        throw new NoRecordException("No such user id " + uid);
+      }
+
+      searchResult.next();
+      rank = searchResult.getInt("rank");
+    } finally {
+      dbcon.close();
+    }
+    return rank;
+  }
+
+  /**
+   * Retrieve a user's top 5 fastest search completions, quickest first.
+   *
+   * @param uid User's numeric id.
+   * @return List of user's found locations from completed searches
+   * @throws SQLException on database fault.
+   */
+
+  public static List<Map<String, Object>> topFiveFastest(final Integer uid) throws SQLException {
+    List<Map<String, Object>> top = new ArrayList<>();
+    Connection dbcon = Heartland.config().db().connect();
+    String searchQuery = "SELECT loc_id, name, elapsed, photo_url "
+        + "FROM Searches INNER JOIN Locations ON loc_id = id "
+        + "WHERE success_flag AND user_id = ? ORDER BY elapsed LIMIT 5";
+
+    try {
+      PreparedStatement ps = dbcon.prepareStatement(searchQuery);
+      ps.setInt(1, uid);
+      ResultSet searchResult = ps.executeQuery();
+
+      if (searchResult.isBeforeFirst()) {
+        while (searchResult.next()) {
+          Map<String, Object> locObj = new HashMap<>();
+          locObj.put("location_id", searchResult.getInt("loc_id"));
+          locObj.put("name", searchResult.getString("name"));
+          locObj.put("photo_uri", searchResult.getString("photo_url"));
+          locObj.put("elapsed_time", searchResult.getInt("elapsed"));
+          top.add(locObj);
+        }
+      }
+    } finally {
+      dbcon.close();
+    }
+    return top;
+  }
+
+  /**
+   * Retrieve a user's top 5 most recent completed searches, most recently completed first.
+   *
+   * @param uid User's numeric id.
+   * @return List of user's most recently completed searches.
+   * @throws SQLException on database fault.
+   */
+
+  public static List<Map<String, Object>> topFiveMostRecent(final Integer uid) throws SQLException {
+    List<Map<String, Object>> top = new ArrayList<>();
+    Connection dbcon = Heartland.config().db().connect();
+    String searchQuery = "SELECT loc_id, name, end_time, photo_url "
+        + "FROM Searches INNER JOIN Locations ON loc_id = id "
+        + "WHERE success_flag AND user_id = ? ORDER BY end_time DESC LIMIT 5";
+
+    try {
+      PreparedStatement ps = dbcon.prepareStatement(searchQuery);
+      ps.setInt(1, uid);
+      ResultSet searchResult = ps.executeQuery();
+
+      if (searchResult.isBeforeFirst()) {
+        while (searchResult.next()) {
+          Map<String, Object> locObj = new HashMap<>();
+          locObj.put("location_id", searchResult.getInt("loc_id"));
+          locObj.put("name", searchResult.getString("name"));
+          locObj.put("photo_uri", searchResult.getString("photo_url"));
+          locObj.put("end_time", searchResult.getInt("end_time"));
+          top.add(locObj);
+        }
+      }
+    } finally {
+      dbcon.close();
+    }
+    return top;
+  }
+
+  /**
    * Retrieve a user's completed Search history.
    *
    * @param uid User's numeric id.
@@ -84,6 +237,8 @@ public class Search {
 
   public static List<Search> trophies(final Integer uid)
       throws NoRecordException, SQLException {
+    // TODO: change this to a single DB query; the TCP connection overhead for RDS
+    // is very high. At the moment nothing calls this method so it's not a priority.
     List<Search> trophies = new ArrayList<>();
     for (Integer l : Search.trophyLocations(uid)) {
       trophies.add(new Search(uid, l));
@@ -92,7 +247,7 @@ public class Search {
   }
 
   /**
-   * Retrieve a user's found location history.
+   * Retrieve a user's found location history. Ordered by most recently found.
    *
    * @param uid User's numeric id.
    * @return List of user's found locations from completed searches
@@ -102,7 +257,8 @@ public class Search {
   public static List<Integer> trophyLocations(final Integer uid) throws SQLException {
     List<Integer> trophies = new ArrayList<>();
     Connection dbcon = Heartland.config().db().connect();
-    String searchQuery = "SELECT loc_id FROM Searches WHERE success_flag AND user_id = ?";
+    String searchQuery = "SELECT loc_id FROM Searches "
+        + "WHERE success_flag AND user_id = ? ORDER BY end_time DESC";
 
     try {
       PreparedStatement ps = dbcon.prepareStatement(searchQuery);
