@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/PressableScale';
 import { ApiError, submitSpot } from '@/lib/api';
 import { handleUnauthorized } from '@/lib/authRedirect';
 import { getSession } from '@/lib/session';
@@ -189,13 +190,13 @@ export default function PostScreen() {
       <Pressable accessible={false} onPress={Keyboard.dismiss} style={styles.screen}>
         <View style={[styles.cameraArea, { paddingTop: insets.top + spacing.sm }]}>
           <View style={styles.header}>
-            <Pressable
+            <PressableScale
               accessibilityRole="button"
               accessibilityLabel="Close camera"
               onPress={() => router.replace('/(tabs)')}
               style={styles.closeButton}>
               <Text style={styles.closeLabel}>×</Text>
-            </Pressable>
+            </PressableScale>
             <Text style={styles.headerTitle}>New spot</Text>
           </View>
 
@@ -220,19 +221,21 @@ export default function PostScreen() {
             ) : (
               <View style={styles.permissionPrompt}>
                 <Text style={styles.promptText}>Camera access is needed to photograph a spot.</Text>
-                <Pressable
+                <PressableScale
                   accessibilityRole="button"
+                  haptic="impact"
                   onPress={() => void handleCameraPermission()}
                   style={styles.permissionButton}>
                   <Text style={styles.permissionButtonLabel}>Enable camera</Text>
-                </Pressable>
+                </PressableScale>
               </View>
             )}
           </View>
 
-          <Pressable
+          <PressableScale
             accessibilityRole="button"
             accessibilityLabel="Capture spot photo"
+            haptic="impact"
             accessibilityState={{ disabled: !cameraPermission?.granted || !cameraReady || capturing }}
             disabled={!cameraPermission?.granted || !cameraReady || capturing}
             onPress={() => void handleCapture()}
@@ -242,7 +245,7 @@ export default function PostScreen() {
               (!cameraPermission?.granted || !cameraReady || capturing) && styles.disabled,
             ]}>
             <View style={styles.shutterInner} />
-          </Pressable>
+          </PressableScale>
         </View>
 
         <View
@@ -281,7 +284,7 @@ export default function PostScreen() {
             </View>
           )}
           <View style={styles.actions}>
-            <Pressable
+            <PressableScale
               accessibilityRole="button"
               accessibilityLabel="Retake photo"
               disabled={!capturedPhoto || submitting || capturing}
@@ -293,10 +296,11 @@ export default function PostScreen() {
                 (!capturedPhoto || submitting || capturing) && styles.disabled,
               ]}>
               <Text style={styles.secondaryLabel}>Retake</Text>
-            </Pressable>
-            <Pressable
+            </PressableScale>
+            <PressableScale
               accessibilityRole="button"
               accessibilityLabel="Post spot"
+              haptic="impact"
               accessibilityState={{ disabled: postDisabled }}
               disabled={postDisabled}
               onPress={() => void handleSubmit()}
@@ -307,7 +311,7 @@ export default function PostScreen() {
                 postDisabled && styles.disabled,
               ]}>
               <Text style={styles.primaryLabel}>{submitting ? 'Posting…' : 'Post spot'}</Text>
-            </Pressable>
+            </PressableScale>
           </View>
         </View>
       </Pressable>

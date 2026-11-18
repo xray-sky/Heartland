@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 
 import { SegmentedToggle } from './SegmentedToggle';
 
@@ -20,6 +21,17 @@ describe('SegmentedToggle', () => {
 
     expect(selected('Your Spots')).toBe(true);
     expect(selected('Your Finds')).toBe(false);
+  });
+
+  it('ticks when the choice changes, but not when the current one is pressed again', async () => {
+    jest.mocked(Haptics.selectionAsync).mockClear();
+    await render(<SegmentedToggle options={OPTIONS} value="spots" onChange={jest.fn()} />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Your Spots' }));
+    expect(Haptics.selectionAsync).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Your Finds' }));
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
+    expect(Haptics.impactAsync).not.toHaveBeenCalled();
   });
 
   it('reports the pressed option', async () => {

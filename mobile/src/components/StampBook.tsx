@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { PressableScale } from '@/components/PressableScale';
 import { Stamp } from '@/components/Stamp';
 import { colors, fontSizes, fontWeights, fonts, radii, spacing, stamp, stampBook } from '@/constants/theme';
 import type { ProfileSpot } from '@/lib/useProfile';
@@ -51,14 +52,14 @@ export function StampBook({ spots, onPostSpot, empty: emptyState, page = 1, styl
           <Stamp key={spot.id} spot={spot} />
         ))}
         {onPostSpot && (
-          <Pressable
+          <PressableScale
             role="button"
             accessibilityLabel="Post a spot"
             onPress={onPostSpot}
             style={({ pressed }) => [styles.slot, styles.postSlot, pressed && styles.pressed]}>
             <Text style={styles.plus}>+</Text>
             <Text style={styles.postLabel}>Post a spot</Text>
-          </Pressable>
+          </PressableScale>
         )}
         {Array.from({ length: empty }, (_, i) => (
           <View key={`empty-${i}`} testID="stamp-slot-empty" style={[styles.slot, styles.emptySlot]} />

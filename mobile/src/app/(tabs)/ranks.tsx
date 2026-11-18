@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { PressableScale } from '@/components/PressableScale';
 import { Screen } from '@/components/Screen';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { colors, fontSizes, fontWeights, fonts, radii, shadows, spacing } from '@/constants/theme';
@@ -186,16 +187,17 @@ export default function RanksScreen() {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.segmented}>
             {(['explorers', 'spots'] as const).map((option) => (
-              <Pressable
+              <PressableScale
                 key={option}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: board === option }}
+                haptic={board === option ? 'none' : 'selection'}
                 onPress={() => setBoard(option)}
                 style={[styles.segment, board === option && styles.selectedSegment]}>
                 <Text style={[styles.segmentText, board === option && styles.selectedSegmentText]}>
                   {option === 'explorers' ? 'Explorers' : 'Spots'}
                 </Text>
-              </Pressable>
+              </PressableScale>
             ))}
           </View>
           <View style={styles.list}>

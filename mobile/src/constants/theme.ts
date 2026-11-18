@@ -1,3 +1,5 @@
+import { Easing } from 'react-native-reanimated';
+
 export const colors = {
   maroon: '#9E4554',
   maroonDark: '#54212B',
@@ -120,6 +122,28 @@ export const tabBar = {
   iconSize: 22,
   strokeActive: 2.2,
   strokeInactive: 1.8,
+} as const;
+
+// Press and tab animations (PressableScale, FloatingTabBar). Keep them small and quick: they
+// confirm a touch, they aren't decoration.
+export const motion = {
+  // Buttons shrink to this while held, then spring back.
+  pressScale: 0.96,
+  // The newly active tab's icon grows to this.
+  tabIconScale: 1.12,
+  // The active tab's pill grows in from this scale (and from transparent).
+  tabPillFromScale: 0.85,
+  // Gentle spring (damping ratio ≈ 0.7): settles in about 200–300ms with a hint of overshoot.
+  // Used for release and for a tab becoming active.
+  spring: { damping: 20, stiffness: 260, mass: 0.8 },
+  durations: {
+    // Press-in, so the shrink tracks the finger.
+    pressIn: 120,
+    // A tab easing back to inactive.
+    tabOut: 160,
+  },
+  // Ease-out for timed animations: fast start, soft landing.
+  easeOut: Easing.out(Easing.quad),
 } as const;
 
 // Small rounded label on the map ("You are here", "5 mi").

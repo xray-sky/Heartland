@@ -80,6 +80,7 @@ export default function FoundItScreen() {
           label={heart === 'hearted' ? '♥ Hearted' : heart === 'sending' ? 'Hearting...' : '♡ Heart it'}
           variant="secondary"
           size="large"
+          haptic="impact"
           disabled={heart !== 'idle'}
           onPress={() => void sendHeart()}
           style={styles.action}

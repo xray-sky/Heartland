@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path, SvgXml } from 'react-native-svg';
 
+import { PressableScale } from '@/components/PressableScale';
 import { backChevron } from '@/constants/figmaSvgs';
 import { colors, radii, spacing, tabBar, userSettings } from '@/constants/theme';
 
@@ -14,7 +15,7 @@ type Props = {
 // Button that pops the current stack screen.
 export function BackButton({ variant = 'arrow', style }: Props) {
   return (
-    <Pressable
+    <PressableScale
       role="button"
       accessibilityLabel="Back"
       hitSlop={spacing.sm}
@@ -35,7 +36,7 @@ export function BackButton({ variant = 'arrow', style }: Props) {
           <Path d="M19 12H5M11 6l-6 6 6 6" />
         </Svg>
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 

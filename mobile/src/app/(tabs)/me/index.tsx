@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 import { Button } from '@/components/Button';
+import { PressableScale } from '@/components/PressableScale';
 import { Screen } from '@/components/Screen';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { SegmentedToggle, type SegmentedOption } from '@/components/SegmentedToggle';
@@ -39,7 +40,7 @@ function statsLine({ posted, totalHearts }: Profile): string {
 // Settings gear (Figma: two vectors, the centre circle centred in the outer ring).
 function SettingsGear() {
   return (
-    <Pressable
+    <PressableScale
       role="button"
       accessibilityLabel="User settings"
       hitSlop={spacing.sm}
@@ -49,7 +50,7 @@ function SettingsGear() {
       <View pointerEvents="none" style={styles.gearCentre}>
         <SvgXml xml={gearInner} width={13.2} height={12.45} />
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 

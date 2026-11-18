@@ -1,6 +1,8 @@
-import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
+import { PressableScale } from '@/components/PressableScale';
 import { button, colors, fontSizes, fontWeights, fonts, radii } from '@/constants/theme';
+import type { HapticKind } from '@/lib/haptics';
 
 type Props = {
   label: string;
@@ -14,14 +16,17 @@ type Props = {
   selected?: boolean;
   // Greyed out and not pressable, e.g. while a request is in flight.
   disabled?: boolean;
+  // Haptic on press. Defaults to impact for primary buttons and selection for the others.
+  haptic?: HapticKind;
   style?: StyleProp<ViewStyle>;
 };
 
-export function Button({ label, onPress, variant = 'primary', size = 'regular', selected, disabled, style }: Props) {
+export function Button({ label, onPress, variant = 'primary', size = 'regular', selected, disabled, haptic, style }: Props) {
   const filled = variant === 'primary';
 
   return (
-    <Pressable
+    <PressableScale
+      haptic={haptic ?? (filled ? 'impact' : 'selection')}
       role="button"
       accessibilityLabel={label}
       accessibilityState={selected == null && disabled == null ? undefined : { selected, disabled }}
@@ -38,7 +43,7 @@ export function Button({ label, onPress, variant = 'primary', size = 'regular', 
         style,
       ]}>
       <Text style={[styles.label, !filled && styles.outlinedLabel, size === 'xl' && styles.xlLabel]}>{label}</Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 
