@@ -14,6 +14,7 @@ let router: RenderRouterResult;
 jest.mock('@/lib/api', () => ({
   ...jest.requireActual('@/lib/api'),
   getPostedSpots: jest.fn(),
+  getHistory: jest.fn(async () => []),
   submitSpot: jest.fn(async () => {}),
 }));
 const mockGetPostedSpots = getPostedSpots as jest.MockedFunction<typeof getPostedSpots>;

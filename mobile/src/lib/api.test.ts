@@ -7,6 +7,7 @@ import {
   ConflictError,
   createAccount,
   GameRuleError,
+  getHistory,
   getHunterLeaderboard,
   getNearby,
   getPostedSpots,
@@ -14,6 +15,8 @@ import {
   heartSpot,
   login,
   NotFoundError,
+  PHOTO_BASE_URL,
+  resolvePhotoUrl,
   verifyHunt,
 } from './api';
 
@@ -403,5 +406,107 @@ describe('getPostedSpots', () => {
     mockFetch(401, { message: 'Session expired for uid 4' });
 
     await expect(getPostedSpots(session)).rejects.toMatchObject({ name: 'ApiError', status: 401 });
+  });
+});
+
+describe('getHistory', () => {
+  // As Search.history() on main sends it: timestamps as epoch ms, photo_uri as the stored key.
+  const ROWS = [
+    {
+      location_id: 21,
+      name: 'Troll',
+      photo_uri: './photos/troll.jpg',
+      start_time: 1_763_460_000_000,
+      end_time: 1_763_460_300_000,
+      elapsed_time: 300,
+      completed: true,
+      tries: 1,
+    },
+    {
+      location_id: 34,
+      name: null,
+      photo_uri: null,
+      start_time: 1_763_380_800_000,
+      end_time: null,
+      elapsed_time: 40,
+      completed: false,
+      tries: 2,
+    },
+  ];
+
+  it('POSTs the session to /history and maps each row', async () => {
+    const fetchMock = mockFetch(200, { count: 2, history: ROWS });
+
+    expect(await getHistory(session)).toEqual([
+      {
+        locationId: 21,
+        name: 'Troll',
+        photoUri: `${PHOTO_BASE_URL}/photos/troll.jpg`,
+        startTime: new Date(1_763_460_000_000).toISOString(),
+        endTime: new Date(1_763_460_300_000).toISOString(),
+        elapsedSeconds: 300,
+        completed: true,
+        tries: 1,
+      },
+      {
+        locationId: 34,
+        name: '',
+        photoUri: '',
+        startTime: new Date(1_763_380_800_000).toISOString(),
+        endTime: null,
+        elapsedSeconds: 40,
+        completed: false,
+        tries: 2,
+      },
+    ]);
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${API_BASE_URL}/history`,
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ session_id: 'test-session' }) }),
+    );
+  });
+
+  it('returns [] for a user with no hunts', async () => {
+    mockFetch(200, { count: 0, history: [] });
+
+    expect(await getHistory(session)).toEqual([]);
+  });
+
+  it('rejects with NotFoundError when the server has no /history route (404)', async () => {
+    mockFetch(404, { message: 'Endpoint POST /history not found' });
+
+    await expect(getHistory(session)).rejects.toEqual(expect.any(NotFoundError));
+  });
+
+  it('rejects a reply without a history array, or a row without location_id/completed', async () => {
+    mockFetch(200, { count: 1 });
+    await expect(getHistory(session)).rejects.toThrow('invalid history');
+
+    mockFetch(200, { count: 1, history: [{ name: 'No id' }] });
+    await expect(getHistory(session)).rejects.toThrow('invalid history');
+  });
+});
+
+describe('resolvePhotoUrl', () => {
+  it('builds the S3 URL from a ./photos path, as Location.getPhotoUri() does', () => {
+    expect(resolvePhotoUrl('./photos/abc.jpg')).toBe('https://heartland-photos.s3.us-east-2.amazonaws.com/photos/abc.jpg');
+  });
+
+  it('builds the S3 URL from a bare key', () => {
+    expect(resolvePhotoUrl('photos/abc.jpg')).toBe(`${PHOTO_BASE_URL}/photos/abc.jpg`);
+    expect(resolvePhotoUrl('abc.jpg')).toBe(`${PHOTO_BASE_URL}/abc.jpg`);
+    expect(resolvePhotoUrl('/photos/abc.jpg')).toBe(`${PHOTO_BASE_URL}/photos/abc.jpg`);
+  });
+
+  it('passes full URLs through unchanged', () => {
+    expect(resolvePhotoUrl('https://heartland-photos.s3.us-east-2.amazonaws.com/photos/abc.jpg')).toBe(
+      'https://heartland-photos.s3.us-east-2.amazonaws.com/photos/abc.jpg',
+    );
+    expect(resolvePhotoUrl('http://example.com/a.png')).toBe('http://example.com/a.png');
+  });
+
+  it("returns '' for a missing photo, so the stamp shows its placeholder", () => {
+    expect(resolvePhotoUrl(null)).toBe('');
+    expect(resolvePhotoUrl(undefined)).toBe('');
+    expect(resolvePhotoUrl('   ')).toBe('');
   });
 });

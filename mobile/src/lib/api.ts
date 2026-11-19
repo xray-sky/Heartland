@@ -2,6 +2,10 @@ import { File } from 'expo-file-system';
 
 export const API_BASE_URL = 'http://heartland-env.eba-2ajphcdc.us-east-2.elasticbeanstalk.com';
 
+// Where the deployed server stores spot photos (bucket heartland-photos, us-east-2). Must match
+// Location.getPhotoUri() on the backend.
+export const PHOTO_BASE_URL = 'https://heartland-photos.s3.us-east-2.amazonaws.com';
+
 export type Session = {
   username: string;
   sessionId: string;
@@ -399,4 +403,70 @@ export async function getPostedSpots(session: Session): Promise<Hunt[]> {
 // surrounding spaces so harmless differences can't hide a user's own spots.
 export function sameUsername(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+// ---------------------------------------------------------------------------------------
+// History (Your Finds)
+// ---------------------------------------------------------------------------------------
+
+// One /history row: a hunt this user has started, found or not.
+export type HistoryEntry = {
+  locationId: number;
+  // May be an empty string, like Hunt.name.
+  name: string;
+  // Full URL, or '' when the spot has no photo.
+  photoUri: string;
+  startTime: string | null;
+  endTime: string | null;
+  elapsedSeconds: number;
+  completed: boolean;
+  tries: number;
+};
+
+// POST /history { session_id } → 200 { count, history: [{ location_id, name, photo_uri,
+// start_time, end_time, elapsed_time, completed, tries }] }, most recently started first
+// (Search.history() on main). 404 NotFoundError: a server without /history yet.
+export async function getHistory(session: Session): Promise<HistoryEntry[]> {
+  const body = await post('/history', { session_id: session.sessionId }, 'Could not load your finds.');
+  if (!isRecord(body) || !Array.isArray(body.history)) {
+    throw invalid('history');
+  }
+  return body.history.map((raw) => {
+    const entry = parseHistoryEntry(raw);
+    if (entry == null) {
+      throw invalid('history');
+    }
+    return entry;
+  });
+}
+
+function parseHistoryEntry(raw: unknown): HistoryEntry | null {
+  if (!isRecord(raw) || typeof raw.location_id !== 'number' || typeof raw.completed !== 'boolean') {
+    return null;
+  }
+  return {
+    locationId: raw.location_id,
+    name: typeof raw.name === 'string' ? raw.name : '',
+    photoUri: resolvePhotoUrl(raw.photo_uri),
+    startTime: toIsoTime(raw.start_time),
+    endTime: toIsoTime(raw.end_time),
+    elapsedSeconds: typeof raw.elapsed_time === 'number' ? raw.elapsed_time : 0,
+    completed: raw.completed,
+    tries: typeof raw.tries === 'number' ? raw.tries : 0,
+  };
+}
+
+// /history sends the stored photo key (e.g. "./photos/abc.jpg"), not the URL /location
+// sends. Build the URL the way Location.getPhotoUri() does: drop a leading "./" and append
+// the key to the bucket URL. Full URLs pass through; anything else becomes ''.
+export function resolvePhotoUrl(raw: unknown): string {
+  if (typeof raw !== 'string' || raw.trim() === '') {
+    return '';
+  }
+  const value = raw.trim();
+  if (/^https?:\/\//i.test(value)) {
+    return value;
+  }
+  const key = value.replace(/^\.\//, '').replace(/^\/+/, '');
+  return `${PHOTO_BASE_URL}/${key}`;
 }

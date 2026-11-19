@@ -66,7 +66,7 @@ export function getVisibleHunts(response: NearbyResponse): Hunt[] {
   return response.locations.filter((hunt) => !completed.has(hunt.id));
 }
 
-export function huntDisplayName(hunt: Hunt): string {
+export function huntDisplayName(hunt: Pick<Hunt, 'name'>): string {
   return hunt.name.trim() === '' ? 'Untitled spot' : hunt.name;
 }
 

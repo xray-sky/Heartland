@@ -1,22 +1,25 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { ApiError, getPostedSpots, type Hunt } from '@/lib/api';
+import { ApiError, NotFoundError, getHistory, getPostedSpots, type HistoryEntry, type Hunt, type Session } from '@/lib/api';
 import { getSession } from '@/lib/session';
 
-// A spot as a stamp in the Me stamp book.
-export type ProfileSpot = Hunt & {
+// A spot as a stamp in the Me stamp book. Posted spots carry hearts; finds carry the time
+// the hunt took instead (/history has no heart counts).
+export type ProfileSpot = Pick<Hunt, 'id' | 'name' | 'photoUri'> & {
+  hearts?: number;
   // No endpoint returns how many players found a spot yet, so real spots leave this out.
   // Shown as "· 12 finds" when present.
   finds?: number;
+  // Finds only: seconds the hunt took, shown as "Found in 2m 05s".
+  elapsedSeconds?: number;
 };
 
 export type Profile = {
   username: string;
   // The user's posted spots with their real hearts.
-  posted: ProfileSpot[];
-  // Spots the user has found. Always empty for now: main has no endpoint that lists a
-  // user's finds (/history is on Ray's qrst/api_user_profile branch).
+  posted: (Hunt & { finds?: number })[];
+  // Spots the user has found (/history rows with completed), most recently found first.
   found: ProfileSpot[];
   // Sum of hearts across the user's posted spots.
   totalHearts: number;
@@ -35,11 +38,39 @@ export async function loadProfile(): Promise<Profile> {
     throw new ApiError('Sign in again to see your profile.', 401);
   }
 
-  const posted = await getPostedSpots(session);
+  const [posted, history] = await Promise.all([getPostedSpots(session), loadHistory(session)]);
   const totalHearts = posted.reduce((sum, spot) => sum + spot.hearts, 0);
 
   // No "who am I" endpoint exists; the app keeps the username typed at login.
-  return { username: session.username, posted, found: [], totalHearts };
+  return { username: session.username, posted, found: findsFrom(history), totalHearts };
+}
+
+// 404: the server doesn't have /history yet (the live one, until it's redeployed). That's
+// "no finds yet", not an error.
+async function loadHistory(session: Session): Promise<HistoryEntry[]> {
+  try {
+    return await getHistory(session);
+  } catch (cause) {
+    if (cause instanceof NotFoundError) {
+      return [];
+    }
+    throw cause;
+  }
+}
+
+// Completed hunts as stamps, most recently found first. /history is ordered by start time,
+// so sort by end time here; a find without one goes last.
+export function findsFrom(history: HistoryEntry[]): ProfileSpot[] {
+  const endedAt = (entry: HistoryEntry) => (entry.endTime == null ? -Infinity : Date.parse(entry.endTime));
+  return history
+    .filter((entry) => entry.completed)
+    .sort((a, b) => endedAt(b) - endedAt(a))
+    .map((entry) => ({
+      id: entry.locationId,
+      name: entry.name,
+      photoUri: entry.photoUri,
+      elapsedSeconds: entry.elapsedSeconds,
+    }));
 }
 
 function toErrorState(cause: unknown): ProfileState {

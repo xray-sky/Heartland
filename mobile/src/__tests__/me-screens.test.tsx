@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import MeScreen from '@/app/(tabs)/me/index';
 import UserSettingsScreen from '@/app/(tabs)/me/settings';
 import { colors } from '@/constants/theme';
-import { API_BASE_URL, ApiError, getPostedSpots, type Hunt } from '@/lib/api';
+import { API_BASE_URL, ApiError, PHOTO_BASE_URL, getHistory, getPostedSpots, type HistoryEntry, type Hunt } from '@/lib/api';
 import { clearSession, getSession, setSession } from '@/lib/session';
 import { refreshProfile } from '@/lib/useProfile';
 
@@ -16,10 +16,46 @@ jest.mock('expo-router', () => ({
   useFocusEffect: (effect: () => void) => require('react').useEffect(() => effect(), [effect]),
 }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
-// No network: the Me screen's data call is mocked; everything else in api.ts is real.
-jest.mock('@/lib/api', () => ({ ...jest.requireActual('@/lib/api'), getPostedSpots: jest.fn() }));
+// No network: the Me screen's data calls are mocked; everything else in api.ts is real.
+jest.mock('@/lib/api', () => ({ ...jest.requireActual('@/lib/api'), getPostedSpots: jest.fn(), getHistory: jest.fn() }));
 
 const mockGetPostedSpots = getPostedSpots as jest.MockedFunction<typeof getPostedSpots>;
+const mockGetHistory = getHistory as jest.MockedFunction<typeof getHistory>;
+const realApi = jest.requireActual<typeof import('@/lib/api')>('@/lib/api');
+
+// What getHistory returns: two finds (found out of start order) and one hunt not found yet.
+const MY_HISTORY: HistoryEntry[] = [
+  {
+    locationId: 21,
+    name: 'Troll',
+    photoUri: `${PHOTO_BASE_URL}/photos/troll.jpg`,
+    startTime: '2026-11-18T10:00:00.000Z',
+    endTime: '2026-11-18T10:05:00.000Z',
+    elapsedSeconds: 300,
+    completed: true,
+    tries: 1,
+  },
+  {
+    locationId: 34,
+    name: 'Abandoned for now',
+    photoUri: `${PHOTO_BASE_URL}/photos/abandoned.jpg`,
+    startTime: '2026-11-17T12:00:00.000Z',
+    endTime: null,
+    elapsedSeconds: 40,
+    completed: false,
+    tries: 2,
+  },
+  {
+    locationId: 31,
+    name: '',
+    photoUri: `${PHOTO_BASE_URL}/photos/down-under.jpg`,
+    startTime: '2026-11-16T09:00:00.000Z',
+    endTime: '2026-11-19T08:00:00.000Z',
+    elapsedSeconds: 125,
+    completed: true,
+    tries: 3,
+  },
+];
 
 const signedIn = { username: 'tester', sessionId: 'test-session', expires: '2099-01-01T00:00:00Z' };
 
@@ -49,6 +85,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   setSession(signedIn);
   mockGetPostedSpots.mockResolvedValue(MY_SPOTS);
+  mockGetHistory.mockResolvedValue([]);
   globalThis.fetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }) as Response);
 });
 afterEach(() => clearSession());
@@ -120,6 +157,68 @@ describe('Me screen', () => {
     expect(screen.queryByTestId(/^stamp-\d+$/)).not.toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Find a hunt' }));
     expect(router.navigate).toHaveBeenCalledWith('/(tabs)');
+  });
+
+  it('Your Finds shows completed hunts only, most recently found first, with name, photo and time', async () => {
+    mockGetHistory.mockResolvedValue(MY_HISTORY);
+    await renderMeLoaded();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Your Finds' }));
+    const stamps = screen.getAllByTestId(/^stamp-\d+$/).map((stamp) => stamp.props.testID);
+    expect(stamps).toEqual(['stamp-31', 'stamp-21']);
+    expect(screen.queryByText('Abandoned for now')).not.toBeOnTheScreen();
+    expect(screen.queryByRole('heading', { name: 'No finds yet' })).not.toBeOnTheScreen();
+
+    expect(screen.getByText('Untitled spot')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Photo of Troll').props.source).toEqual({ uri: `${PHOTO_BASE_URL}/photos/troll.jpg` });
+    expect(screen.getByText('Found in 5m 00s')).toBeOnTheScreen();
+    expect(screen.getByText('Found in 2m 05s')).toBeOnTheScreen();
+  });
+
+  it('a find whose photo fails to load shows the creamDeep placeholder', async () => {
+    mockGetHistory.mockResolvedValue([MY_HISTORY[0]]);
+    await renderMeLoaded();
+    await fireEvent.press(screen.getByRole('button', { name: 'Your Finds' }));
+
+    await fireEvent(screen.getByLabelText('Photo of Troll'), 'error');
+    expect(screen.queryByLabelText('Photo of Troll')).not.toBeOnTheScreen();
+    const placeholder = screen.getByTestId('stamp-photo-placeholder');
+    expect(placeholder).toHaveStyle({ backgroundColor: colors.creamDeep });
+  });
+
+  it('when the server has no /history yet (404), Your Finds says "No finds yet" with no error', async () => {
+    // Real getHistory over a fetch that 404s /history, as the live server does today.
+    mockGetHistory.mockImplementation(realApi.getHistory);
+    globalThis.fetch = jest.fn(async (url: string) =>
+      url.endsWith('/history')
+        ? ({ ok: false, status: 404, json: async () => ({ message: 'Endpoint POST /history not found' }) } as Response)
+        : ({ ok: true, status: 200, json: async () => ({}) } as Response),
+    ) as unknown as typeof fetch;
+    await renderMeLoaded();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Your Finds' }));
+    expect(screen.getByRole('heading', { name: 'No finds yet' })).toBeOnTheScreen();
+    expect(screen.queryByRole('alert')).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeOnTheScreen();
+  });
+
+  it('other /history failures show the error, like Your Spots', async () => {
+    mockGetHistory.mockRejectedValueOnce(new ApiError('boom', 500));
+    await render(<MeScreen />);
+
+    expect(await screen.findByText("Couldn't load your stamp book.")).toBeOnTheScreen();
+  });
+
+  it('reloads finds along with spots (refreshProfile, and each time Me comes into focus)', async () => {
+    await renderMeLoaded();
+    expect(mockGetHistory).toHaveBeenCalledTimes(1);
+    expect(mockGetHistory).toHaveBeenCalledWith(signedIn);
+
+    mockGetHistory.mockResolvedValue([MY_HISTORY[0]]);
+    await act(async () => refreshProfile());
+    await fireEvent.press(screen.getByRole('button', { name: 'Your Finds' }));
+    expect(await screen.findByTestId('stamp-21')).toBeOnTheScreen();
+    expect(mockGetHistory).toHaveBeenCalledTimes(2);
   });
 
   it('shows "0 spots posted", "No spots yet" and the Post slot for a new player', async () => {
