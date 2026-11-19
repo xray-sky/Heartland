@@ -289,7 +289,7 @@ describe('leaderboards', () => {
     mockFetch(200, { leaders: [{ id: 1, name: null, photoUri: 'a.jpg', hearts: 0, submitter: 'tester' }] });
 
     expect(await getSpotLeaderboard(session)).toEqual([
-      { id: 1, name: '', photoUri: 'a.jpg', hearts: 0, submitter: 'tester' },
+      { id: 1, name: '', photoUri: `${PHOTO_BASE_URL}/a.jpg`, hearts: 0, submitter: 'tester' },
     ]);
   });
 
@@ -508,5 +508,41 @@ describe('resolvePhotoUrl', () => {
     expect(resolvePhotoUrl(null)).toBe('');
     expect(resolvePhotoUrl(undefined)).toBe('');
     expect(resolvePhotoUrl('   ')).toBe('');
+  });
+});
+
+// The live server sends full S3 URLs; main (Ray's LeaderboardView change, /history) sends the
+// stored key. Every screen gets a full URL either way, because parseHunt resolves it.
+describe('photo URLs from either backend', () => {
+  const KEY = './photos/troll.jpg';
+  const URL = `${PHOTO_BASE_URL}/photos/troll.jpg`;
+  const spot = (photoUri: string | null) => ({ id: 3, name: 'Troll', photoUri, hearts: 50, submitter: 'tester' });
+
+  it.each([
+    ['a bare ./photos key (main)', KEY],
+    ['a full S3 URL (live server)', URL],
+  ])('/nearby hunts (and Found It, which shows them) get the full URL from %s', async (_, photoUri) => {
+    mockFetch(200, { count: 1, locations: [spot(photoUri)], completed_count: 0, completed: [] });
+
+    const { locations } = await getNearby(session, 47.65, -122.3, 1609);
+    expect(locations[0].photoUri).toBe(URL);
+  });
+
+  it.each([
+    ['a bare ./photos key (main)', KEY],
+    ['a full S3 URL (live server)', URL],
+  ])('Spots board rows and Your Spots get the full URL from %s', async (_, photoUri) => {
+    mockFetch(200, { leaders: [spot(photoUri)] });
+    expect((await getSpotLeaderboard(session))[0].photoUri).toBe(URL);
+
+    mockFetch(200, { leaders: [spot(photoUri)] });
+    expect((await getPostedSpots(session))[0].photoUri).toBe(URL);
+  });
+
+  it("a hunt with no photo gets '' (the placeholder), not a broken bucket URL", async () => {
+    mockFetch(200, { count: 1, locations: [spot(null)], completed_count: 0, completed: [] });
+
+    const { locations } = await getNearby(session, 47.65, -122.3, 1609);
+    expect(locations[0].photoUri).toBe('');
   });
 });

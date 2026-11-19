@@ -18,7 +18,8 @@ export type Hunt = {
   id: number;
   // May be an empty string; show "Untitled spot" in the UI (huntDisplayName).
   name: string;
-  // Full URL (S3) or a server-relative path; turn it into an image with lib/huntPhoto.ts.
+  // Full URL (parseHunt runs it through resolvePhotoUrl), or '' for no photo. Turn it into an
+  // image with lib/huntPhoto.ts.
   photoUri: string;
   hearts: number;
   // Uploader's username.
@@ -255,7 +256,7 @@ function parseHunt(raw: unknown): Hunt | null {
   return {
     id: raw.id,
     name: typeof raw.name === 'string' ? raw.name : '',
-    photoUri: typeof raw.photoUri === 'string' ? raw.photoUri : '',
+    photoUri: resolvePhotoUrl(raw.photoUri),
     hearts: raw.hearts,
     submitter: raw.submitter,
   };
@@ -456,8 +457,9 @@ function parseHistoryEntry(raw: unknown): HistoryEntry | null {
   };
 }
 
-// /history sends the stored photo key (e.g. "./photos/abc.jpg"), not the URL /location
-// sends. Build the URL the way Location.getPhotoUri() does: drop a leading "./" and append
+// Every photo from the server goes through here. The deployed server sends full S3 URLs;
+// main now sends the stored key (e.g. "./photos/abc.jpg") from /history and the Spots
+// board. Build the URL the way Location.getPhotoUri() does: drop a leading "./" and append
 // the key to the bucket URL. Full URLs pass through; anything else becomes ''.
 export function resolvePhotoUrl(raw: unknown): string {
   if (typeof raw !== 'string' || raw.trim() === '') {
