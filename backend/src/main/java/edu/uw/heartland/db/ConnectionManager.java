@@ -41,7 +41,7 @@ public class ConnectionManager {
    *
    * @param uri URI for locating the database. For local SQLite use
    *     `jdbc:sqlite:<path_to_sqlite_db_file>`. For AWS PostgreSQL, use
-   *     `jdbc:postgresql:aws://<dbident>.<cluster>.<region>.rds.amazonaws.com:<port>/<dbname>`
+   *     `jdbc:postgresql://<dbident>.<cluster>.<region>.rds.amazonaws.com:<port>/<dbname>`
    */
 
   public ConnectionManager(final String uri, final int dbPort, final String dbUser,
@@ -68,9 +68,8 @@ public class ConnectionManager {
         throw e;
       }
 
-    } else if (uri.startsWith("jdbc:postgresql:aws://")) {
+    } else if (uri.startsWith("jdbc:postgresql:")) {
       try {
-        String token = RdsAuth.generateToken(awsRdsHostname, dbPort, dbUser);
         con = DriverManager.getConnection(uri, dbUser, awsRdsGetToken());
         logger.debug("Successfully connected to database: {}", uri);
 
