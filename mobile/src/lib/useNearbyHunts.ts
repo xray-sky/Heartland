@@ -1,8 +1,8 @@
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useState } from 'react';
 
-import { getNearby, type NearbyResponse } from '@/lib/api';
-import { ApiError } from '@/lib/api';
+import { ApiError, getNearby, type NearbyResponse } from '@/lib/api';
+import { handleUnauthorized } from '@/lib/authRedirect';
 import { getSession } from '@/lib/session';
 import { setNearbyResponse } from '@/data/mockHunts';
 
@@ -40,6 +40,9 @@ export function useNearbyHunts() {
       setResponse(next);
       setError(null);
     } catch (caught) {
+      if (handleUnauthorized(caught)) {
+        return;
+      }
       setError(
         caught instanceof ApiError ? caught.message : 'Could not load nearby hunts.',
       );

@@ -27,6 +27,8 @@ export function SegmentedToggle<T extends string>({ options, value, onChange, st
             label={option.label}
             variant={selected ? 'primary' : 'cream'}
             selected={selected}
+            // A tick when the choice changes; nothing for re-pressing the current one.
+            haptic={selected ? 'none' : 'selection'}
             onPress={() => onChange(option.value)}
             style={[styles.segment, selected && styles.selected]}
           />

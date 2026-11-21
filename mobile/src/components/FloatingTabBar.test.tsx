@@ -1,5 +1,6 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 
 import { FloatingTabBar } from './FloatingTabBar';
 
@@ -50,5 +51,36 @@ describe('FloatingTabBar', () => {
 
     await fireEvent.press(screen.getByRole('tab', { name: TABS[0].label }));
     expect(props.navigateToTab).not.toHaveBeenCalled();
+  });
+
+  it('ticks (selection haptic) only when switching to a different tab', async () => {
+    jest.mocked(Haptics.selectionAsync).mockClear();
+    await render(<FloatingTabBar {...makeProps(0)} />);
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Discover' }));
+    expect(Haptics.selectionAsync).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Ranks' }));
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
+    expect(Haptics.impactAsync).not.toHaveBeenCalled();
+  });
+
+  it('no haptic when a listener prevents the switch', async () => {
+    jest.mocked(Haptics.selectionAsync).mockClear();
+    const props = makeProps(0);
+    jest.mocked(props.emitter.emit).mockReturnValue({ defaultPrevented: true } as never);
+    await render(<FloatingTabBar {...props} />);
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Post' }));
+    expect(props.navigateToTab).not.toHaveBeenCalled();
+    expect(Haptics.selectionAsync).not.toHaveBeenCalled();
+  });
+
+  it('keeps the selected state in step when the active tab changes', async () => {
+    const view = await render(<FloatingTabBar {...makeProps(0)} />);
+    await view.rerender(<FloatingTabBar {...makeProps(2)} />);
+
+    expect(screen.getByRole('tab', { name: 'Ranks' }).props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByRole('tab', { name: 'Discover' }).props.accessibilityState).toEqual({ selected: false });
   });
 });

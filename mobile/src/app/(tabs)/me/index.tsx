@@ -1,16 +1,17 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 import { Button } from '@/components/Button';
+import { PressableScale } from '@/components/PressableScale';
 import { Screen } from '@/components/Screen';
 import { ScreenTitle } from '@/components/ScreenTitle';
 import { SegmentedToggle, type SegmentedOption } from '@/components/SegmentedToggle';
-import { StampBook } from '@/components/StampBook';
+import { StampBook, type StampBookEmpty } from '@/components/StampBook';
 import { gearInner, gearOuter } from '@/constants/figmaSvgs';
 import { colors, fontSizes, profile as layout, radii, spacing, stampBook } from '@/constants/theme';
-import { clearSession } from '@/lib/session';
+import { redirectToLogin } from '@/lib/authRedirect';
 import { useProfile, type Profile } from '@/lib/useProfile';
 
 type ProfileView = 'spots' | 'finds';
@@ -19,6 +20,16 @@ const VIEWS: readonly SegmentedOption<ProfileView>[] = [
   { value: 'spots', label: 'Your Spots' },
   { value: 'finds', label: 'Your Finds' },
 ];
+
+const NO_SPOTS: StampBookEmpty = {
+  title: 'No spots yet',
+  hint: 'Post a spot and it becomes your first stamp.',
+};
+
+const NO_FINDS: StampBookEmpty = {
+  title: 'No finds yet',
+  hint: 'Start a hunt from Discover. Every spot you find lands here.',
+};
 
 function statsLine({ posted, totalHearts }: Profile): string {
   const spots = posted.length === 1 ? 'spot' : 'spots';
@@ -29,7 +40,7 @@ function statsLine({ posted, totalHearts }: Profile): string {
 // Settings gear (Figma: two vectors, the centre circle centred in the outer ring).
 function SettingsGear() {
   return (
-    <Pressable
+    <PressableScale
       role="button"
       accessibilityLabel="User settings"
       hitSlop={spacing.sm}
@@ -39,7 +50,7 @@ function SettingsGear() {
       <View pointerEvents="none" style={styles.gearCentre}>
         <SvgXml xml={gearInner} width={13.2} height={12.45} />
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -52,8 +63,7 @@ export default function MeScreen() {
   // Expired or missing session: drop it and go back to Login.
   useEffect(() => {
     if (unauthorized) {
-      clearSession();
-      router.replace('/login');
+      redirectToLogin();
     }
   }, [unauthorized]);
 
@@ -61,7 +71,7 @@ export default function MeScreen() {
     profile != null ? statsLine(profile) : state.status === 'loading' ? 'Loading your stamp book...' : undefined;
 
   return (
-    <Screen background="white">
+    <Screen background="creamDeep">
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <View style={styles.title}>
@@ -89,10 +99,16 @@ export default function MeScreen() {
               key="spots"
               spots={profile.posted}
               onPostSpot={() => router.navigate('/post')}
+              empty={NO_SPOTS}
               style={styles.book}
             />
           ) : (
-            <StampBook key="finds" spots={profile.found} style={styles.book} />
+            <StampBook
+              key="finds"
+              spots={profile.found}
+              empty={{ ...NO_FINDS, action: { label: 'Find a hunt', onPress: () => router.navigate('/(tabs)') } }}
+              style={styles.book}
+            />
           ))}
 
         <Text style={styles.caption}>Each spot you post and find becomes a stamp in your book.</Text>

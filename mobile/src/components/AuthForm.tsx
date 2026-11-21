@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,6 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { PressableScale } from '@/components/PressableScale';
 import { ApiError } from '@/lib/api';
 import { colors, fontSizes, fonts, radii, spacing } from '@/constants/theme';
 
@@ -94,9 +94,10 @@ export function AuthForm({ mode, onSubmit, onSwitch }: Props) {
 
           {error != null && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
 
-          <Pressable
+          <PressableScale
             accessibilityRole="button"
             accessibilityState={{ busy: submitting }}
+            haptic="impact"
             disabled={submitting}
             onPress={handleSubmit}
             style={({ pressed }) => [styles.submit, pressed && styles.pressed, submitting && styles.disabled]}>
@@ -105,7 +106,7 @@ export function AuthForm({ mode, onSubmit, onSwitch }: Props) {
             ) : (
               <Text style={styles.submitText}>{isLogin ? 'Log in' : 'Create Account'}</Text>
             )}
-          </Pressable>
+          </PressableScale>
 
           <View style={styles.divider}>
             <View style={styles.dividerLine} />
@@ -113,9 +114,9 @@ export function AuthForm({ mode, onSubmit, onSwitch }: Props) {
             <View style={styles.dividerLine} />
           </View>
 
-          <Pressable accessibilityRole="link" onPress={onSwitch}>
+          <PressableScale accessibilityRole="link" onPress={onSwitch}>
             <Text style={styles.link}>{isLogin ? 'New here? Sign up' : 'Have an account? Log in'}</Text>
-          </Pressable>
+          </PressableScale>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

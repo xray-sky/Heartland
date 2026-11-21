@@ -1,27 +1,10 @@
 // Mock data shaped exactly like the backend's POST /nearby response.
 
-export type Hunt = {
-  id: number;
-  // May be an empty string; show "Untitled spot" in the UI.
-  name: string;
-  // Relative path or URL from the server (see lib/huntPhoto.ts).
-  photoUri: string;
-  hearts: number;
-  // Uploader's username.
-  submitter: string;
-  // Client-side extras: pending backend support, /nearby doesn't return these yet.
-  // Only use them in the UI when present.
-  distanceMiles?: number;
-  radiusMiles?: number;
-};
+import { findStartedHunt } from '@/lib/activeHunt';
+import type { Hunt, NearbyResponse } from '@/lib/api';
 
-export type NearbyResponse = {
-  count: number;
-  locations: Hunt[];
-  completed_count: number;
-  // Ids of hunts this user has already found. They are still included in `locations`.
-  completed: number[];
-};
+// The types live in lib/api.ts; re-exported so existing imports keep working.
+export type { Hunt, NearbyResponse };
 
 let currentNearbyResponse: NearbyResponse | null = null;
 
@@ -33,6 +16,7 @@ export function getNearbyResponse(): NearbyResponse | null {
   return currentNearbyResponse;
 }
 
+// Test and preview data only; nothing in the app falls back to it.
 // Every hunt is distinct and has its own photo. One (West Point Light) is already completed.
 export const mockNearbyResponse: NearbyResponse = {
   count: 4,
@@ -82,12 +66,13 @@ export function getVisibleHunts(response: NearbyResponse): Hunt[] {
   return response.locations.filter((hunt) => !completed.has(hunt.id));
 }
 
-export function huntDisplayName(hunt: Hunt): string {
+export function huntDisplayName(hunt: Pick<Hunt, 'name'>): string {
   return hunt.name.trim() === '' ? 'Untitled spot' : hunt.name;
 }
 
-// Looks a hunt up by the id from a route param. Completed hunts are included.
+// Looks a hunt up by the id from a route param: in the last /nearby response (completed
+// hunts included), then among hunts started since sign-in. undefined if neither has it;
+// screens show "Hunt not found" rather than mock data.
 export function findHunt(id: string | undefined): Hunt | undefined {
-  const response = getNearbyResponse() ?? mockNearbyResponse;
-  return response.locations.find((hunt) => String(hunt.id) === id);
+  return getNearbyResponse()?.locations.find((hunt) => String(hunt.id) === id) ?? findStartedHunt(id);
 }
