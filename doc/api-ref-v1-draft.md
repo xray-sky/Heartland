@@ -125,6 +125,23 @@ valid session token.
          <br>Password requirements not met (currently: at least 8 chars)
          <br>Authentication failure (as for /login)
 
+### /username - change user username
+
+**POST**
+`{ session_id: [string], username: [string] }`
+
+**Note:** username is trimmed, must contain 1–32 characters, and must be unique. Existing sessions remain valid.
+
+#### Returns
+
+* **200 OK** `{ username: [string] }`
+* **400 Bad Request** `{ message: [string] }`
+         <br>Invalid JSON or username
+* **401 Unauthorized** `{ message: [string] }`
+         <br>Authentication failure
+* **409 Conflict** `{ message: [string] }`
+         <br>Username already taken
+
 ## Gameplay Controller
 
 ### /abandon - end the current hunt
