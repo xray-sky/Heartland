@@ -114,6 +114,7 @@ public final class Heartland {
       config.routes.post("/logout", UserController::logout);
       config.routes.post("/profile", UserController::profile);
       config.routes.post("/password", UserController::password);
+      config.routes.post("/username", UserController::username);
 
       config.routes.post("/abandon", GameplayController::abandon);
       config.routes.post("/begin", GameplayController::begin);
