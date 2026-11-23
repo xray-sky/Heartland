@@ -184,7 +184,6 @@ export async function logout(session: Session): Promise<void> {
   await post('/logout', { session_id: session.sessionId }, 'Could not log out on the server.');
 }
 
-
 // ---------------------------------------------------------------------------------------
 // Spots
 // ---------------------------------------------------------------------------------------
