@@ -15,6 +15,8 @@ type Props = {
   onNext: (direction: SwipeDirection) => void;
   // The top card was just brought back (previous-card button), from this side.
   returnedFrom?: SwipeDirection | null;
+  // Tapping the top card (starts its hunt). Leave out while a hunt is starting.
+  onPressTop?: () => void;
   // Changes on every shuffle, so the cards riffle.
   shuffles?: number;
   style?: StyleProp<ViewStyle>;
@@ -25,6 +27,7 @@ export function PostcardStack({
   topIndex,
   onNext,
   returnedFrom = null,
+  onPressTop,
   shuffles = 0,
   style,
 }: Props) {
@@ -51,6 +54,7 @@ export function PostcardStack({
           returnedFrom={depth === 0 ? returnedFrom : null}
           riffleKey={shuffles}
           onSwiped={onNext}
+          onPress={depth === 0 ? onPressTop : undefined}
           gestureTestID={depth === 0 ? 'top-card' : undefined}
         />
       ))}

@@ -226,6 +226,20 @@ describe('Discover stack', () => {
     expect(screen.getByText('swipe ↔ to see next')).toBeOnTheScreen();
   });
 
+  it('on Discover, tapping the top postcard starts its hunt', async () => {
+    await renderAt('/');
+    await screen.findByText('1 of 3');
+    await swipeTopCard('left');
+    expect(await screen.findByText('2 of 3')).toBeOnTheScreen();
+
+    await act(async () => {
+      fireGestureHandler(getByGestureTestId('top-card-tap'), [{ state: State.BEGAN }, { state: State.ACTIVE }, { state: State.END }]);
+    });
+    expect(await screen.findByText('Active Hunt')).toBeOnTheScreen();
+    expect(router.getPathname()).toBe('/hunts/34');
+    expect(sentTo('/begin')).toEqual([{ session_id: 'test-session', location_id: 34 }]);
+  });
+
   it('on Discover, Shuffle reorders the cards and starts from the top', async () => {
     await renderAt('/');
     const name = (id: number) => huntDisplayName(findHunt(String(id))!);

@@ -302,6 +302,8 @@ export const huntStack = {
   // A single card (nothing to swipe to) moves this fraction of the finger (rubber band).
   rubberBand: 0.35,
   flyOutMs: 200,
+  // A finger moving further than this (pt) is a drag, not a tap on the card.
+  tapSlop: 10,
   // Cards moving up a slot, and a new back card fading in.
   moveMs: 220,
   // Shuffle: the cards swing out for outMs, then spring back with motion.spring (about 300ms

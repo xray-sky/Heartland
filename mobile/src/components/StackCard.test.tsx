@@ -1,10 +1,11 @@
-import { render, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
 import { useReducedMotion, withSpring, withTiming } from 'react-native-reanimated';
 
 import { huntStack } from '@/constants/theme';
-import { getVisibleHunts, mockNearbyResponse } from '@/data/mockHunts';
+import { getVisibleHunts, huntDisplayName, mockNearbyResponse } from '@/data/mockHunts';
 
 import { StackCard } from './StackCard';
 
@@ -30,7 +31,16 @@ function swipe(distance: number, velocity = 0) {
   ]);
 }
 
-async function renderTopCard({ canGoNext = true } = {}) {
+// A quick tap on the card, without moving.
+function tap() {
+  fireGestureHandler(getByGestureTestId('card-tap'), [
+    { state: State.BEGAN },
+    { state: State.ACTIVE },
+    { state: State.END },
+  ]);
+}
+
+async function renderTopCard({ canGoNext = true, onPress }: { canGoNext?: boolean; onPress?: () => void } = {}) {
   const onSwiped = jest.fn();
   await render(
     <GestureHandlerRootView>
@@ -42,6 +52,7 @@ async function renderTopCard({ canGoNext = true } = {}) {
         returnedFrom={null}
         riffleKey={0}
         onSwiped={onSwiped}
+        onPress={onPress}
         gestureTestID="card"
       />
     </GestureHandlerRootView>,
@@ -102,5 +113,37 @@ describe('StackCard', () => {
     await waitFor(() => expect(onSwiped).toHaveBeenCalledWith('right'));
     expect(withTiming).toHaveBeenCalledWith(0, { duration: huntStack.crossFadeMs }, expect.any(Function));
     expect(withTiming).not.toHaveBeenCalledWith(huntStack.flyOutDistance, expect.anything(), expect.anything());
+  });
+
+  it('tapping the card calls onPress, with a light haptic, and does not move on', async () => {
+    const onPress = jest.fn();
+    const onSwiped = await renderTopCard({ onPress });
+
+    tap();
+    await waitFor(() => expect(onPress).toHaveBeenCalledTimes(1));
+    expect(onSwiped).not.toHaveBeenCalled();
+    expect(Haptics.impactAsync).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Light);
+  });
+
+  it('a swipe is not a tap', async () => {
+    const onPress = jest.fn();
+    await renderTopCard({ onPress });
+
+    swipe(-(huntStack.swipeThreshold + 50));
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('is a button for screen readers, which starts the hunt too', async () => {
+    const onPress = jest.fn();
+    await renderTopCard({ onPress });
+
+    const card = screen.getByRole('button', { name: `Start the hunt: ${huntDisplayName(hunt)}` });
+    await fireEvent(card, 'accessibilityAction', { nativeEvent: { actionName: 'activate' } });
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('is not tappable without onPress (e.g. while a hunt is starting)', async () => {
+    await renderTopCard();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });

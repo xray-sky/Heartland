@@ -76,6 +76,7 @@ export default function NearbyHuntsScreen() {
             topIndex={topIndex}
             onNext={deck.next}
             returnedFrom={deck.returnedFrom}
+            onPressTop={starting ? undefined : () => void start(top)}
             shuffles={deck.shuffles}
             style={styles.stack}
           />

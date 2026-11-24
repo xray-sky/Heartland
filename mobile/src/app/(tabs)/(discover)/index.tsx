@@ -69,6 +69,7 @@ export default function DiscoverScreen() {
             topIndex={topIndex}
             onNext={deck.next}
             returnedFrom={deck.returnedFrom}
+            onPressTop={starting ? undefined : () => void start()}
             shuffles={deck.shuffles}
             style={styles.stack}
           />

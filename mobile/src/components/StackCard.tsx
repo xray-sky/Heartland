@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { StyleSheet } from 'react-native';
-import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -13,7 +13,8 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { Postcard } from '@/components/Postcard';
 import { huntStack, motion, shadows } from '@/constants/theme';
-import type { Hunt } from '@/data/mockHunts';
+import { huntDisplayName, type Hunt } from '@/data/mockHunts';
+import { playHaptic } from '@/lib/haptics';
 import { swipeOutcome, type SwipeDirection } from '@/lib/huntDeck';
 
 type Props = {
@@ -30,7 +31,10 @@ type Props = {
   riffleKey: number;
   // Called once the top card has been thrown off, with the way it went.
   onSwiped: (direction: SwipeDirection) => void;
-  // Lets tests find the pan gesture.
+  // Tapping the top card (e.g. starts the hunt). Leave out to make it not tappable, e.g. while
+  // a hunt is starting.
+  onPress?: () => void;
+  // Lets tests find the pan gesture (and the tap, as `${gestureTestID}-tap`).
   gestureTestID?: string;
 };
 
@@ -41,7 +45,8 @@ const crossFade = { duration: huntStack.crossFadeMs };
 
 // One card in the Nearby Hunts stack. The same instance is kept (keyed by hunt id) as it moves
 // from the back to the top, so its photo never reloads. Only the top card can be swiped, either
-// way, which throws it off that side (next hunt). A single card bounces back instead.
+// way, which throws it off that side (next hunt). A single card bounces back instead. Tapping
+// the top card calls onPress; a drag never counts as a tap.
 // Reduce Motion: cards cross-fade instead of flying, sliding or swinging.
 export function StackCard({
   hunt,
@@ -51,6 +56,7 @@ export function StackCard({
   returnedFrom,
   riffleKey,
   onSwiped,
+  onPress,
   gestureTestID,
 }: Props) {
   const reduceMotion = useReducedMotion();
@@ -59,6 +65,8 @@ export function StackCard({
   const tilt = useSharedValue(slot.rotation);
   const translateX = useSharedValue(0);
   const opacity = useSharedValue(fadeIn ? 0 : 1);
+  // Shrinks a little while a finger is down on the top card (tap feedback).
+  const pressScale = useSharedValue(1);
   // 0 at rest, 1 fully fanned out (Shuffle).
   const fan = useSharedValue(0);
   // Set when this card is thrown off, so moving down from the top knows to reappear at the back.
@@ -189,6 +197,36 @@ export function StackCard({
     },
   });
 
+  const tappable = depth === 0 && onPress != null;
+  const press = () => {
+    playHaptic('impact');
+    onPress?.();
+  };
+
+  const tap = useTapGesture({
+    testID: gestureTestID == null ? undefined : `${gestureTestID}-tap`,
+    enabled: tappable,
+    // Moving further than this is a drag, so the pan gets it instead.
+    maxDistance: huntStack.tapSlop,
+    onBegin: () => {
+      'worklet';
+      if (!reduceMotion) {
+        pressScale.set(withTiming(motion.pressScale, { duration: motion.durations.pressIn, easing: motion.easeOut }));
+      }
+    },
+    onActivate: () => {
+      'worklet';
+      scheduleOnRN(press);
+    },
+    onFinalize: () => {
+      'worklet';
+      pressScale.set(reduceMotion ? 1 : withSpring(1, motion.spring));
+    },
+  });
+
+  // Whichever recognises first wins: a tap, or a drag (which cancels the tap).
+  const gesture = useCompetingGestures(pan, tap);
+
   const animatedStyle = useAnimatedStyle(() => {
     const swing = Math.min(
       huntStack.maxSwipeTilt,
@@ -200,13 +238,22 @@ export function StackCard({
         { translateX: translateX.get() + fan.get() * slot.fan * huntStack.riffle.spreadX },
         { translateY: offsetY.get() },
         { rotate: `${tilt.get() + swing + fan.get() * slot.fan * huntStack.riffle.spreadTilt}deg` },
+        { scale: pressScale.get() },
       ],
     };
   });
 
   return (
-    <GestureDetector gesture={pan}>
-      <Animated.View style={[styles.card, animatedStyle]} testID={`stack-card-${hunt.id}`}>
+    <GestureDetector gesture={gesture}>
+      <Animated.View
+        style={[styles.card, animatedStyle]}
+        testID={`stack-card-${hunt.id}`}
+        // Screen readers: the top card is a button that does the same as tapping it.
+        accessible={tappable}
+        role={tappable ? 'button' : undefined}
+        accessibilityLabel={tappable ? `Start the hunt: ${huntDisplayName(hunt)}` : undefined}
+        accessibilityActions={tappable ? [{ name: 'activate' }] : undefined}
+        onAccessibilityAction={tappable ? press : undefined}>
         <Postcard hunt={hunt} style={[styles.fill, depth > 0 && styles.backShadow]} />
       </Animated.View>
     </GestureDetector>
