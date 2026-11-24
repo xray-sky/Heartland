@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
 import { PressableScale } from '@/components/PressableScale';
@@ -18,10 +19,12 @@ type Props = {
   disabled?: boolean;
   // Haptic on press. Defaults to impact for primary buttons and selection for the others.
   haptic?: HapticKind;
+  // Shown before the label (e.g. the heart on Found It). Not part of the accessible name.
+  icon?: ReactNode;
   style?: StyleProp<ViewStyle>;
 };
 
-export function Button({ label, onPress, variant = 'primary', size = 'regular', selected, disabled, haptic, style }: Props) {
+export function Button({ label, onPress, variant = 'primary', size = 'regular', selected, disabled, haptic, icon, style }: Props) {
   const filled = variant === 'primary';
 
   return (
@@ -38,10 +41,12 @@ export function Button({ label, onPress, variant = 'primary', size = 'regular', 
         variant === 'cream' && styles.cream,
         size === 'large' && styles.large,
         size === 'xl' && styles.xl,
+        icon != null && styles.withIcon,
         pressed && styles.pressed,
         disabled && styles.disabled,
         style,
       ]}>
+      {icon}
       <Text style={[styles.label, !filled && styles.outlinedLabel, size === 'xl' && styles.xlLabel]}>{label}</Text>
     </PressableScale>
   );
@@ -73,6 +78,10 @@ const styles = StyleSheet.create({
     height: button.heightXl,
     paddingVertical: 0,
     borderRadius: radii.lg,
+  },
+  withIcon: {
+    flexDirection: 'row',
+    gap: button.iconGap,
   },
   pressed: {
     opacity: 0.85,

@@ -573,25 +573,63 @@ describe('Hunt flow (begin, abandon, verify, heart)', () => {
     await waitFor(() => expect(router.getPathname()).toBe('/hunts/34'));
   });
 
-  it('the heart calls /heart once, then disables itself', async () => {
+  // Likes shown on the Found It postcard.
+  function likesOnPostcard() {
+    return within(screen.getByTestId('found-postcard')).getByText(/ likes$/).props.children.join('');
+  }
+
+  it('the heart fills and the count goes up before /heart answers, then stays hearted', async () => {
     await openActiveHunt();
     await fireEvent.press(screen.getByRole('button', { name: 'Found it!' }));
+    const hearts = findHunt('31')!.hearts;
+    expect(await screen.findByTestId('found-postcard')).toBeOnTheScreen();
+    expect(likesOnPostcard()).toBe(`${hearts} likes`);
+    let answer: (reply: Reply) => void = () => {};
+    mockServer({ '/heart': () => new Promise<Reply>((resolve) => (answer = resolve)) });
 
-    await fireEvent.press(await screen.findByRole('button', { name: '♡ Heart it' }));
-    const hearted = await screen.findByRole('button', { name: '♥ Hearted' });
-    expect(hearted).toBeDisabled();
-    await fireEvent.press(hearted);
+    await fireEvent.press(screen.getByRole('button', { name: 'Heart it' }));
+    // Still waiting on the server, but already hearted.
+    expect(screen.getByRole('button', { name: 'Hearted' })).toBeDisabled();
+    expect(screen.getByTestId('heart-filled')).toBeOnTheScreen();
+    expect(likesOnPostcard()).toBe(`${hearts + 1} likes`);
+
+    await act(async () => answer({ body: {} }));
+    expect(screen.getByRole('button', { name: 'Hearted' })).toBeDisabled();
+    expect(likesOnPostcard()).toBe(`${hearts + 1} likes`);
     expect(sentTo('/heart')).toEqual([{ session_id: 'test-session', location_id: 31 }]);
   });
 
-  it('the heart stays pressable and shows the error when /heart fails', async () => {
+  it('one heart per visit: pressing again sends nothing', async () => {
     await openActiveHunt();
     await fireEvent.press(screen.getByRole('button', { name: 'Found it!' }));
-    mockServer({ '/heart': () => ({ status: 418, body: { message: 'Must have completed the search to have heart.' } }) });
 
-    await fireEvent.press(await screen.findByRole('button', { name: '♡ Heart it' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Heart it' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Hearted' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Hearted' }));
+    expect(sentTo('/heart')).toHaveLength(1);
+  });
+
+  it('rolls the heart and count back and shows the error when /heart fails', async () => {
+    await openActiveHunt();
+    await fireEvent.press(screen.getByRole('button', { name: 'Found it!' }));
+    const hearts = findHunt('31')!.hearts;
+    let answer: (reply: Reply) => void = () => {};
+    mockServer({ '/heart': () => new Promise<Reply>((resolve) => (answer = resolve)) });
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Heart it' }));
+    expect(likesOnPostcard()).toBe(`${hearts + 1} likes`);
+
+    await act(async () => answer({ status: 418, body: { message: 'Must have completed the search to have heart.' } }));
     expect(await screen.findByText('Must have completed the search to have heart.')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: '♡ Heart it' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Heart it' })).toBeEnabled();
+    expect(screen.getByTestId('heart-empty')).toBeOnTheScreen();
+    expect(likesOnPostcard()).toBe(`${hearts} likes`);
+
+    // And it can be tried again.
+    mockServer();
+    await fireEvent.press(screen.getByRole('button', { name: 'Heart it' }));
+    expect(await screen.findByRole('button', { name: 'Hearted' })).toBeDisabled();
+    expect(screen.queryByText('Must have completed the search to have heart.')).toBeNull();
   });
 
   it('shows "Hunt not found" rather than mock data when there is no /nearby response yet', async () => {

@@ -142,6 +142,9 @@ export const motion = {
     // A tab easing back to inactive.
     tabOut: 160,
   },
+  // Heart it: the heart grows to heartPopScale over heartPopMs, then springs back (motion.spring).
+  heartPopScale: 1.4,
+  heartPopMs: 110,
   // Ease-out for timed animations: fast start, soft landing.
   easeOut: Easing.out(Easing.quad),
 } as const;
@@ -156,6 +159,8 @@ export const button = {
   paddingX: 20,
   paddingY: 10,
   paddingYLarge: 14,
+  // Between an icon and the label.
+  iconGap: 6,
   // User Settings buttons.
   heightXl: 57,
 } as const;
