@@ -1,50 +1,179 @@
-import { router } from 'expo-router';
-import { StyleSheet, Text } from 'react-native';
+import * as Location from 'expo-location';
+import { useState } from 'react';
+import { Alert, StyleSheet, Text, View } from 'react-native';
+import { SvgXml } from 'react-native-svg';
 
-import { DiscoverMap } from '@/components/DiscoverMap';
-import { HuntsNearbyCard } from '@/components/HuntsNearbyCard';
+import { Button } from '@/components/Button';
+import { PostcardStack } from '@/components/PostcardStack';
 import { Screen } from '@/components/Screen';
 import { ScreenTitle } from '@/components/ScreenTitle';
-import { colors, fontSizes, fonts, spacing } from '@/constants/theme';
+import { locationPin } from '@/constants/figmaSvgs';
+import { colors, fontSizes, fonts, nearbyHunts, radii, spacing } from '@/constants/theme';
 import { getVisibleHunts } from '@/data/mockHunts';
+import type { Coords } from '@/lib/activeHunt';
+import { redirectToLogin } from '@/lib/authRedirect';
+import { getSession } from '@/lib/session';
+import { startHunt } from '@/lib/startHunt';
 import { useNearbyHunts } from '@/lib/useNearbyHunts';
 
 export default function DiscoverScreen() {
   const { response, loading, error } = useNearbyHunts();
   const hunts = response == null ? [] : getVisibleHunts(response);
+  const [topIndex, setTopIndex] = useState(0);
+  const top = hunts[topIndex];
+  const [starting, setStarting] = useState(false);
+
+  const skip = () => {
+    if (hunts.length > 0) {
+      setTopIndex((index) => (index + 1) % hunts.length);
+    }
+  };
+
+  const start = async () => {
+    if (top == null) return;
+    const session = getSession();
+    if (session == null) {
+      redirectToLogin();
+      return;
+    }
+    setStarting(true);
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== 'granted') {
+        Alert.alert('Location access required', 'Allow location access to start this hunt.');
+        return;
+      }
+      const position = await Location.getCurrentPositionAsync({});
+      const location: Coords = {
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+      };
+      await startHunt(session, top, location);
+    } catch {
+      Alert.alert('Unable to get location', 'Could not determine your location. The hunt was not started.');
+    } finally {
+      setStarting(false);
+    }
+  };
 
   return (
     <Screen>
-      <ScreenTitle title="Heartland" />
-      <DiscoverMap style={styles.map} />
-      <Text role="heading" style={styles.sectionHeading}>
-        Hunts nearby
-      </Text>
+      <ScreenTitle title="Discover" />
+      <View style={styles.locationPill}>
+        <View style={styles.locationPin}>
+          <SvgXml xml={locationPin} width={24} height={30} />
+        </View>
+        <View style={styles.locationName}>
+          <Text style={styles.locationText}>University District, Seattle</Text>
+        </View>
+      </View>
       {loading ? (
         <Text style={styles.status}>Finding hunts near you...</Text>
       ) : error != null ? (
         <Text style={styles.status}>{error}</Text>
+      ) : top == null ? (
+        <Text style={styles.status}>No hunts nearby right now.</Text>
       ) : (
-        <HuntsNearbyCard hunts={hunts} onOpen={() => router.push('/hunts')} />
+        <>
+          <PostcardStack hunts={hunts} topIndex={topIndex} onNext={skip} style={styles.stack} />
+          <View style={styles.counter}>
+            <Text style={styles.counterPosition}>
+              {topIndex + 1} of {hunts.length}
+            </Text>
+            <View style={styles.counterDot} />
+            <Text style={styles.counterHint}>swipe ↔ to shuffle</Text>
+          </View>
+          <View style={styles.actions}>
+            <Button
+              label="Skip"
+              variant="secondary"
+              size="large"
+              onPress={skip}
+              style={styles.skip}
+            />
+            <Button
+              label={starting ? 'Starting...' : 'Start the hunt'}
+              size="large"
+              disabled={starting}
+              onPress={() => void start()}
+              style={styles.start}
+            />
+          </View>
+        </>
       )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  map: {
+  locationPill: {
+    height: 46,
     marginTop: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: radii.pill,
+    borderWidth: 1.5,
+    borderColor: colors.maroon,
+    backgroundColor: colors.cream,
+    overflow: 'hidden',
+  },
+  locationPin: {
+    width: 46,
+    height: 46,
+    marginLeft: -1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 23,
+    backgroundColor: colors.maroon,
+  },
+  locationName: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  locationText: {
+    fontFamily: fonts.heading,
+    fontSize: 17,
+    color: colors.maroonDark,
+  },
+  stack: {
+    marginTop: spacing.xl,
+  },
+  counter: {
+    marginTop: spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  counterPosition: {
+    fontSize: fontSizes.small,
+    fontWeight: '600',
+    color: colors.maroon,
+  },
+  counterDot: {
+    width: 4,
+    height: 4,
+    marginHorizontal: spacing.sm,
+    borderRadius: 2,
+    backgroundColor: colors.line,
+  },
+  counterHint: {
+    fontSize: fontSizes.small,
+    color: colors.muted,
   },
   status: {
     marginTop: spacing.sm,
     fontSize: fontSizes.body,
     color: colors.muted,
   },
-  sectionHeading: {
-    marginTop: spacing.xl,
-    marginBottom: spacing.sm,
-    fontFamily: fonts.heading,
-    fontSize: fontSizes.section,
-    color: colors.maroonDark,
+  actions: {
+    flexDirection: 'row',
+    gap: nearbyHunts.actionsGap,
+    marginTop: spacing.lg,
+  },
+  skip: {
+    width: nearbyHunts.shuffleWidth,
+  },
+  start: {
+    flex: 1,
   },
 });

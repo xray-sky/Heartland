@@ -2,6 +2,14 @@
 // Only Figma's web-only style="display: block;" attribute is removed (it is not valid in React Native).
 // Render with SvgXml from react-native-svg at the root width/height.
 
+// Location pin (node 448:308)
+export const locationPin = `<svg preserveAspectRatio="none" overflow="visible" width="24" height="30" viewBox="0 0 24 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Location pin">
+<path id="Vector" d="M12 1C5.925 1 1 5.925 1 12C1 19.5 12 29 12 29C12 29 23 19.5 23 12C23 5.925 18.075 1 12 1ZM12 6C10.4087 6 8.88258 6.63214 7.75736 7.75736C6.63214 8.88258 6 10.4087 6 12C6 13.5913 6.63214 15.1174 7.75736 16.2426C8.88258 17.3679 10.4087 18 12 18C13.5913 18 15.1174 17.3679 16.2426 16.2426C17.3679 15.1174 18 13.5913 18 12C18 10.4087 17.3679 8.88258 16.2426 7.75736C15.1174 6.63214 13.5913 6 12 6Z" fill-rule="evenodd" clip-rule="evenodd" fill="white"/>
+</g>
+</svg>
+`;
+
 // Stamp perforation (node 327:254)
 export const stampPerforation = `<svg preserveAspectRatio="none" overflow="visible" width="100" height="134" viewBox="0 0 100 134" fill="none" xmlns="http://www.w3.org/2000/svg">
 <g id="Perforation">
