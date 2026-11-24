@@ -30,9 +30,8 @@ function swipe(distance: number, velocity = 0) {
   ]);
 }
 
-async function renderTopCard({ canGoNext = true, canGoBack = true } = {}) {
+async function renderTopCard({ canGoNext = true } = {}) {
   const onSwiped = jest.fn();
-  const onPrevious = jest.fn();
   await render(
     <GestureHandlerRootView>
       <StackCard
@@ -40,16 +39,14 @@ async function renderTopCard({ canGoNext = true, canGoBack = true } = {}) {
         depth={0}
         fadeIn={false}
         canGoNext={canGoNext}
-        canGoBack={canGoBack}
-        returning={false}
+        returnedFrom={null}
         riffleKey={0}
         onSwiped={onSwiped}
-        onPrevious={onPrevious}
         gestureTestID="card"
       />
     </GestureHandlerRootView>,
   );
-  return { onSwiped, onPrevious };
+  return onSwiped;
 }
 
 beforeEach(() => {
@@ -59,63 +56,51 @@ beforeEach(() => {
 });
 
 describe('StackCard', () => {
-  it('a left swipe flies the card off to the left and moves on', async () => {
-    const { onSwiped, onPrevious } = await renderTopCard();
+  it.each([
+    ['left', -1],
+    ['right', 1],
+  ] as const)('a %s swipe flies the card off that way and moves on', async (direction, sign) => {
+    const onSwiped = await renderTopCard();
 
-    swipe(-(huntStack.swipeThreshold + 50));
-    await waitFor(() => expect(onSwiped).toHaveBeenCalledTimes(1));
-    expect(onPrevious).not.toHaveBeenCalled();
-    expect(withTiming).toHaveBeenCalledWith(-huntStack.flyOutDistance, expect.anything(), expect.any(Function));
-  });
-
-  it('a right swipe asks for the previous card and does not throw this one', async () => {
-    const { onSwiped, onPrevious } = await renderTopCard();
-
-    swipe(huntStack.swipeThreshold + 50);
-    await waitFor(() => expect(onPrevious).toHaveBeenCalledTimes(1));
-    expect(onSwiped).not.toHaveBeenCalled();
+    swipe(sign * (huntStack.swipeThreshold + 50));
+    await waitFor(() => expect(onSwiped).toHaveBeenCalledWith(direction));
+    expect(onSwiped).toHaveBeenCalledTimes(1);
+    expect(withTiming).toHaveBeenCalledWith(sign * huntStack.flyOutDistance, expect.anything(), expect.any(Function));
   });
 
   it('a short quick flick counts', async () => {
-    const { onSwiped } = await renderTopCard();
+    const onSwiped = await renderTopCard();
 
     // 40pt is well under the threshold, but at 1000pt/s it projects past it.
     swipe(-40, -1000);
-    await waitFor(() => expect(onSwiped).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onSwiped).toHaveBeenCalledWith('left'));
   });
 
   it('springs back on a short slow drag', async () => {
-    const { onSwiped, onPrevious } = await renderTopCard();
+    const onSwiped = await renderTopCard();
 
     swipe(-huntStack.swipeThreshold / 2);
     swipe(huntStack.swipeThreshold / 2);
     expect(onSwiped).not.toHaveBeenCalled();
-    expect(onPrevious).not.toHaveBeenCalled();
+    expect(withSpring).toHaveBeenLastCalledWith(0, expect.anything());
   });
 
-  it('bounces back on a right swipe when there is no previous card', async () => {
-    const { onSwiped, onPrevious } = await renderTopCard({ canGoBack: false });
+  it('a single card bounces back instead of being thrown away', async () => {
+    const onSwiped = await renderTopCard({ canGoNext: false });
 
+    swipe(-(huntStack.swipeThreshold + 50));
     swipe(huntStack.swipeThreshold + 50);
-    expect(onPrevious).not.toHaveBeenCalled();
     expect(onSwiped).not.toHaveBeenCalled();
     expect(withSpring).toHaveBeenLastCalledWith(0, expect.anything());
   });
 
-  it('a single card is not thrown away', async () => {
-    const { onSwiped } = await renderTopCard({ canGoNext: false });
-
-    swipe(-(huntStack.swipeThreshold + 50));
-    expect(onSwiped).not.toHaveBeenCalled();
-  });
-
   it('cross-fades instead of flying off with Reduce Motion', async () => {
     jest.mocked(useReducedMotion).mockReturnValue(true);
-    const { onSwiped } = await renderTopCard();
+    const onSwiped = await renderTopCard();
 
-    swipe(-(huntStack.swipeThreshold + 50));
-    await waitFor(() => expect(onSwiped).toHaveBeenCalledTimes(1));
+    swipe(huntStack.swipeThreshold + 50);
+    await waitFor(() => expect(onSwiped).toHaveBeenCalledWith('right'));
     expect(withTiming).toHaveBeenCalledWith(0, { duration: huntStack.crossFadeMs }, expect.any(Function));
-    expect(withTiming).not.toHaveBeenCalledWith(-huntStack.flyOutDistance, expect.anything(), expect.anything());
+    expect(withTiming).not.toHaveBeenCalledWith(huntStack.flyOutDistance, expect.anything(), expect.anything());
   });
 });

@@ -4,6 +4,7 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { BackButton } from '@/components/BackButton';
 import { Button } from '@/components/Button';
+import { DeckHint } from '@/components/DeckHint';
 import { PostcardStack } from '@/components/PostcardStack';
 import { Screen } from '@/components/Screen';
 import { ScreenTitle } from '@/components/ScreenTitle';
@@ -12,7 +13,7 @@ import { colors, fontSizes, nearbyHunts, spacing } from '@/constants/theme';
 import { getVisibleHunts, type Hunt } from '@/data/mockHunts';
 import type { Coords } from '@/lib/activeHunt';
 import { redirectToLogin } from '@/lib/authRedirect';
-import { SWIPE_HINT, useHuntDeck } from '@/lib/huntDeck';
+import { useHuntDeck } from '@/lib/huntDeck';
 import { getSession } from '@/lib/session';
 import { startHunt } from '@/lib/startHunt';
 import { useNearbyHunts } from '@/lib/useNearbyHunts';
@@ -74,13 +75,11 @@ export default function NearbyHuntsScreen() {
             hunts={hunts}
             topIndex={topIndex}
             onNext={deck.next}
-            onPrevious={deck.previous}
-            canGoBack={deck.canGoBack}
-            returning={deck.returning}
+            returnedFrom={deck.returnedFrom}
             shuffles={deck.shuffles}
             style={styles.stack}
           />
-          <Text style={styles.hint}>{SWIPE_HINT}</Text>
+          <DeckHint canGoBack={deck.canGoBack} onPrevious={deck.previous} hintStyle={styles.hint} style={styles.previous} />
           <StackCounter position={topIndex + 1} total={hunts.length} />
           <View style={styles.actions}>
             <Button
@@ -112,8 +111,9 @@ const styles = StyleSheet.create({
   hint: {
     textAlign: 'center',
     marginBottom: spacing.sm,
-    fontSize: fontSizes.small,
-    color: colors.muted,
+  },
+  previous: {
+    marginBottom: spacing.sm,
   },
   actions: {
     flexDirection: 'row',

@@ -14,7 +14,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Postcard } from '@/components/Postcard';
 import { huntStack, motion, shadows } from '@/constants/theme';
 import type { Hunt } from '@/data/mockHunts';
-import { swipeOutcome } from '@/lib/huntDeck';
+import { swipeOutcome, type SwipeDirection } from '@/lib/huntDeck';
 
 type Props = {
   hunt: Hunt;
@@ -24,16 +24,12 @@ type Props = {
   fadeIn: boolean;
   // There is another card to move on to (a single card can't be swiped away).
   canGoNext: boolean;
-  // There is a previous card to bring back; otherwise a right swipe just bounces.
-  canGoBack: boolean;
-  // This card was just brought back to the top: it comes in from the right.
-  returning: boolean;
+  // This card was just brought back to the top: it comes in from this side. null otherwise.
+  returnedFrom: SwipeDirection | null;
   // Changes on every shuffle: the card swings out and settles (the riffle).
   riffleKey: number;
-  // Called once the top card has been thrown off to the left.
-  onSwiped: () => void;
-  // Called when the top card is swiped right and there is a previous card.
-  onPrevious: () => void;
+  // Called once the top card has been thrown off, with the way it went.
+  onSwiped: (direction: SwipeDirection) => void;
   // Lets tests find the pan gesture.
   gestureTestID?: string;
 };
@@ -44,19 +40,17 @@ const timing = { duration: huntStack.moveMs };
 const crossFade = { duration: huntStack.crossFadeMs };
 
 // One card in the Nearby Hunts stack. The same instance is kept (keyed by hunt id) as it moves
-// from the back to the top, so its photo never reloads. Only the top card can be swiped:
-// left throws it off (next hunt), right brings the previous hunt back on top.
+// from the back to the top, so its photo never reloads. Only the top card can be swiped, either
+// way, which throws it off that side (next hunt). A single card bounces back instead.
 // Reduce Motion: cards cross-fade instead of flying, sliding or swinging.
 export function StackCard({
   hunt,
   depth,
   fadeIn,
   canGoNext,
-  canGoBack,
-  returning,
+  returnedFrom,
   riffleKey,
   onSwiped,
-  onPrevious,
   gestureTestID,
 }: Props) {
   const reduceMotion = useReducedMotion();
@@ -69,19 +63,17 @@ export function StackCard({
   const fan = useSharedValue(0);
   // Set when this card is thrown off, so moving down from the top knows to reappear at the back.
   const thrown = useSharedValue(false);
-  // Read by the gesture worklet, so they are always current there.
+  // Read by the gesture worklet, so it is always current there.
   const canGoNextSV = useSharedValue(canGoNext);
-  const canGoBackSV = useSharedValue(canGoBack);
   const previousDepth = useRef(depth);
   const previousRiffle = useRef(riffleKey);
 
   useEffect(() => {
     canGoNextSV.set(canGoNext);
-    canGoBackSV.set(canGoBack);
-  }, [canGoBack, canGoBackSV, canGoNext, canGoNextSV]);
+  }, [canGoNext, canGoNextSV]);
 
-  // Comes in from the right onto the top of the stack, springing level (or fades in).
-  const comeBack = () => {
+  // Comes back onto the top of the stack from the side it left, springing level (or fades in).
+  const comeBack = (side: SwipeDirection) => {
     offsetY.set(0);
     tilt.set(huntStack.cards[0].rotation);
     if (reduceMotion) {
@@ -91,14 +83,14 @@ export function StackCard({
       return;
     }
     opacity.set(1);
-    translateX.set(huntStack.flyOutDistance);
+    translateX.set(side === 'left' ? -huntStack.flyOutDistance : huntStack.flyOutDistance);
     translateX.set(withSpring(0, motion.spring));
   };
 
   useEffect(() => {
-    if (returning && depth === 0) {
+    if (returnedFrom != null && depth === 0) {
       // Brought back from beyond the visible cards: mounts straight onto the top.
-      comeBack();
+      comeBack(returnedFrom);
     } else {
       opacity.set(withTiming(1, timing));
     }
@@ -113,8 +105,8 @@ export function StackCard({
       return;
     }
     const target = huntStack.cards[depth];
-    if (depth === 0 && returning) {
-      comeBack();
+    if (depth === 0 && returnedFrom != null) {
+      comeBack(returnedFrom);
       return;
     }
     if (from === 0 && thrown.get()) {
@@ -134,7 +126,7 @@ export function StackCard({
     tilt.set(withTiming(target.rotation, timing));
     // comeBack only touches shared values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [depth, returning, offsetY, opacity, thrown, tilt, translateX]);
+  }, [depth, returnedFrom, offsetY, opacity, thrown, tilt, translateX]);
 
   useEffect(() => {
     if (previousRiffle.current === riffleKey) {
@@ -162,42 +154,38 @@ export function StackCard({
     onUpdate: (event) => {
       'worklet';
       const dx = event.translationX;
-      // Left follows the finger (when there is a next card). Right is a rubber band: the top
-      // card resists, whether or not there is a previous card to bring in.
-      translateX.set(dx < 0 && canGoNextSV.get() ? dx : dx * huntStack.rubberBand);
+      // Follows the finger; a single card resists like a rubber band, as it can't be thrown.
+      translateX.set(canGoNextSV.get() ? dx : dx * huntStack.rubberBand);
     },
     onDeactivate: (event) => {
       'worklet';
       const outcome = swipeOutcome(event.translationX, event.velocityX);
-      if (outcome === 'next' && canGoNextSV.get()) {
+      if (outcome !== 'none' && canGoNextSV.get()) {
         thrown.set(true);
         if (reduceMotion) {
           opacity.set(
             withTiming(0, crossFade, (finished) => {
               if (finished) {
                 translateX.set(0);
-                scheduleOnRN(onSwiped);
+                scheduleOnRN(onSwiped, outcome);
               }
             }),
           );
           return;
         }
         // The card stays where it lands; it is only reset once the stack has moved it (see above).
+        const target = outcome === 'left' ? -huntStack.flyOutDistance : huntStack.flyOutDistance;
         translateX.set(
-          withTiming(-huntStack.flyOutDistance, { duration: huntStack.flyOutMs }, (finished) => {
+          withTiming(target, { duration: huntStack.flyOutMs }, (finished) => {
             if (finished) {
-              scheduleOnRN(onSwiped);
+              scheduleOnRN(onSwiped, outcome);
             }
           }),
         );
         return;
       }
-      // Springs back: a cancelled swipe, a bounce when there's nothing to go back to, or making
-      // way for the previous card coming back on top.
+      // Springs back: a cancelled swipe, or a single card bouncing.
       translateX.set(reduceMotion ? 0 : withSpring(0, motion.spring));
-      if (outcome === 'previous' && canGoBackSV.get()) {
-        scheduleOnRN(onPrevious);
-      }
     },
   });
 

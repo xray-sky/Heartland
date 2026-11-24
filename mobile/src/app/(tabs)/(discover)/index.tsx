@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { DeckHint } from '@/components/DeckHint';
 import { LocationBanner } from '@/components/LocationBanner';
 import { PostcardStack } from '@/components/PostcardStack';
 import { Screen } from '@/components/Screen';
@@ -12,7 +13,7 @@ import { getVisibleHunts } from '@/data/mockHunts';
 import type { Coords } from '@/lib/activeHunt';
 import { useAreaLabel } from '@/lib/areaLabel';
 import { redirectToLogin } from '@/lib/authRedirect';
-import { SWIPE_HINT, useHuntDeck } from '@/lib/huntDeck';
+import { useHuntDeck } from '@/lib/huntDeck';
 import { getSession } from '@/lib/session';
 import { startHunt } from '@/lib/startHunt';
 import { useNearbyHunts } from '@/lib/useNearbyHunts';
@@ -67,9 +68,7 @@ export default function DiscoverScreen() {
             hunts={hunts}
             topIndex={topIndex}
             onNext={deck.next}
-            onPrevious={deck.previous}
-            canGoBack={deck.canGoBack}
-            returning={deck.returning}
+            returnedFrom={deck.returnedFrom}
             shuffles={deck.shuffles}
             style={styles.stack}
           />
@@ -78,7 +77,7 @@ export default function DiscoverScreen() {
               {topIndex + 1} of {hunts.length}
             </Text>
             <View style={styles.counterDot} />
-            <Text style={styles.counterHint}>{SWIPE_HINT}</Text>
+            <DeckHint canGoBack={deck.canGoBack} onPrevious={deck.previous} hintStyle={styles.counterHint} />
           </View>
           <View style={styles.actions}>
             <Button
@@ -125,11 +124,8 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: colors.line,
   },
-  // Wraps rather than overflowing on narrow phones.
   counterHint: {
     flexShrink: 1,
-    fontSize: fontSizes.small,
-    color: colors.muted,
   },
   status: {
     marginTop: spacing.sm,

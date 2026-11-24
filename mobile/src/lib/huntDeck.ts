@@ -4,33 +4,39 @@ import { huntStack } from '@/constants/theme';
 import type { Hunt } from '@/data/mockHunts';
 import { shuffle } from '@/lib/shuffle';
 
-// The Nearby Hunts card deck, as a ring of hunts with a "back" history.
-// - next: the top card goes to the back of the ring, the following one comes up.
-// - previous: undoes a next. `back` counts how many nexts can be undone, so the player can go
-//   back through several cards, but not past where they started (or last shuffled).
+// Which way a card was swiped off.
+export type SwipeDirection = 'left' | 'right';
+
+// The Nearby Hunts card deck, as a ring of hunts with a history.
+// - next: the top card is swiped off (either way) to the back of the ring; the following one
+//   comes up.
+// - previous: undoes a next (the "previous card" button). `history` records which way each
+//   card left, so the player can go back through several cards, and each one comes back in
+//   from the side it left. Not past where they started (or last shuffled).
 // - shuffle: reorders the cards from the top one onwards, and starts a fresh history.
 export type DeckState = {
   // Hunt ids in deck order. Hunts not in it (e.g. loaded later) keep their place at the end.
   order: number[];
   // Position of the top card in the ordered hunts.
   index: number;
-  // How many cards the player can go back through.
-  back: number;
+  // Which way each card still undoable was swiped, oldest first.
+  history: SwipeDirection[];
   // Bumped on every shuffle, so the stack can play its riffle.
   shuffles: number;
-  // What happened last, so the stack knows how to animate the new top card.
-  lastMove: 'next' | 'previous' | 'shuffle' | null;
+  // The top card was just brought back, from this side. null otherwise.
+  returnedFrom: SwipeDirection | null;
 };
 
 export type DeckAction =
-  | { type: 'next'; count: number }
+  | { type: 'next'; count: number; direction: SwipeDirection }
   | { type: 'previous'; count: number }
   | { type: 'shuffle'; ids: number[]; random?: () => number };
 
-// Shown under the stack on Discover and Nearby Hunts.
-export const SWIPE_HINT = 'Swipe left for next, right to go back';
+// Shown under the stack until there's a card to go back to (then the previous-card button
+// takes its place).
+export const SWIPE_HINT = 'swipe ↔ to see next';
 
-export const initialDeck: DeckState = { order: [], index: 0, back: 0, shuffles: 0, lastMove: null };
+export const initialDeck: DeckState = { order: [], index: 0, history: [], shuffles: 0, returnedFrom: null };
 
 // Puts hunts in the order of `order` (hunt ids). Hunts not in it keep their place at the end.
 export function inOrder(hunts: Hunt[], order: number[]): Hunt[] {
@@ -47,18 +53,24 @@ export function deckReducer(state: DeckState, action: DeckAction): DeckState {
       if (action.count < 2) {
         return state;
       }
-      return { ...state, index: (state.index + 1) % action.count, back: state.back + 1, lastMove: 'next' };
+      return {
+        ...state,
+        index: (state.index + 1) % action.count,
+        history: [...state.history, action.direction],
+        returnedFrom: null,
+      };
 
-    case 'previous':
-      if (action.count < 2 || state.back === 0) {
+    case 'previous': {
+      if (action.count < 2 || state.history.length === 0) {
         return state;
       }
       return {
         ...state,
         index: (state.index - 1 + action.count) % action.count,
-        back: state.back - 1,
-        lastMove: 'previous',
+        history: state.history.slice(0, -1),
+        returnedFrom: state.history[state.history.length - 1],
       };
+    }
 
     case 'shuffle': {
       const { ids } = action;
@@ -71,19 +83,17 @@ export function deckReducer(state: DeckState, action: DeckAction): DeckState {
       return {
         order: shuffle(remaining, action.random),
         index: 0,
-        back: 0,
+        history: [],
         shuffles: state.shuffles + 1,
-        lastMove: 'shuffle',
+        returnedFrom: null,
       };
     }
   }
 }
 
-export type SwipeOutcome = 'next' | 'previous' | 'none';
-
-// What a released horizontal swipe means. Left = next, right = previous. Uses the drag so far
-// plus a velocity projection, so a short quick flick counts as well as a long slow drag.
-export function swipeOutcome(translationX: number, velocityX: number): SwipeOutcome {
+// Which way a released horizontal swipe throws the card, or 'none' if it springs back. Uses the
+// drag so far plus a velocity projection, so a short quick flick counts as well as a long drag.
+export function swipeOutcome(translationX: number, velocityX: number): SwipeDirection | 'none' {
   'worklet';
   if (Math.abs(translationX) < huntStack.minSwipeDistance) {
     return 'none';
@@ -93,7 +103,7 @@ export function swipeOutcome(translationX: number, velocityX: number): SwipeOutc
   if (Math.sign(projected) !== Math.sign(translationX) || Math.abs(projected) < huntStack.swipeThreshold) {
     return 'none';
   }
-  return translationX < 0 ? 'next' : 'previous';
+  return translationX < 0 ? 'left' : 'right';
 }
 
 // Deck state for a screen. `hunts` are the visible hunts in their original order.
@@ -105,7 +115,7 @@ export function useHuntDeck(hunts: Hunt[]) {
   const topIndex = count === 0 ? 0 : deck.index % count;
   const ids = ordered.map((hunt) => hunt.id).join(',');
 
-  const next = useCallback(() => dispatch({ type: 'next', count }), [count]);
+  const next = useCallback((direction: SwipeDirection) => dispatch({ type: 'next', count, direction }), [count]);
   const previous = useCallback(() => dispatch({ type: 'previous', count }), [count]);
   const shuffleDeck = useCallback(() => {
     const current = ids === '' ? [] : ids.split(',').map(Number);
@@ -116,9 +126,9 @@ export function useHuntDeck(hunts: Hunt[]) {
     hunts: ordered,
     topIndex,
     top: ordered[topIndex] as Hunt | undefined,
-    canGoBack: deck.back > 0 && count > 1,
-    // The top card was just brought back with a right swipe.
-    returning: deck.lastMove === 'previous',
+    canGoBack: deck.history.length > 0 && count > 1,
+    // The top card was just brought back, and from which side.
+    returnedFrom: deck.returnedFrom,
     shuffles: deck.shuffles,
     next,
     previous,

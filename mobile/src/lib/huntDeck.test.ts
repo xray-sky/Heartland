@@ -1,50 +1,57 @@
 import { huntStack } from '@/constants/theme';
 
-import { deckReducer, initialDeck, swipeOutcome, type DeckState } from './huntDeck';
+import { deckReducer, initialDeck, swipeOutcome, type DeckAction, type DeckState } from './huntDeck';
 
 const ids = [1, 2, 3, 4, 5];
 const count = ids.length;
+const left: DeckAction = { type: 'next', count, direction: 'left' };
+const right: DeckAction = { type: 'next', count, direction: 'right' };
+const back: DeckAction = { type: 'previous', count };
 
-function run(...actions: Parameters<typeof deckReducer>[1][]): DeckState {
+function run(...actions: DeckAction[]): DeckState {
   return actions.reduce(deckReducer, initialDeck);
 }
 
 describe('deckReducer', () => {
-  it('next moves down the deck and wraps round', () => {
-    const state = run(...Array(6).fill({ type: 'next', count }));
+  it('a swipe either way moves down the deck, and it wraps round', () => {
+    const state = run(left, right, left, right, left, right);
     expect(state.index).toBe(1);
-    expect(state.back).toBe(6);
+    expect(state.history).toHaveLength(6);
   });
 
-  it('previous goes back through several cards, in reverse order', () => {
-    let state = run({ type: 'next', count }, { type: 'next', count }, { type: 'next', count });
+  it('previous goes back through several cards, each from the side it left', () => {
+    let state = run(left, right, left);
     expect(state.index).toBe(3);
 
-    state = deckReducer(state, { type: 'previous', count });
-    expect(state).toMatchObject({ index: 2, back: 2, lastMove: 'previous' });
-    state = deckReducer(state, { type: 'previous', count });
-    expect(state).toMatchObject({ index: 1, back: 1 });
-    state = deckReducer(state, { type: 'previous', count });
-    expect(state).toMatchObject({ index: 0, back: 0 });
+    state = deckReducer(state, back);
+    expect(state).toMatchObject({ index: 2, returnedFrom: 'left' });
+    state = deckReducer(state, back);
+    expect(state).toMatchObject({ index: 1, returnedFrom: 'right' });
+    state = deckReducer(state, back);
+    expect(state).toMatchObject({ index: 0, returnedFrom: 'left', history: [] });
   });
 
-  it('previous does nothing at the start (the card bounces instead)', () => {
-    expect(deckReducer(initialDeck, { type: 'previous', count })).toBe(initialDeck);
-    const afterRoundTrip = run({ type: 'next', count }, { type: 'previous', count });
-    expect(deckReducer(afterRoundTrip, { type: 'previous', count })).toBe(afterRoundTrip);
+  it('previous does nothing at the top of the stack', () => {
+    expect(deckReducer(initialDeck, back)).toBe(initialDeck);
+    const roundTrip = run(left, back);
+    expect(deckReducer(roundTrip, back)).toBe(roundTrip);
+  });
+
+  it('a swipe after going back clears the "returned" flag', () => {
+    expect(run(left, back, right).returnedFrom).toBeNull();
   });
 
   it('a single card stays put', () => {
-    expect(deckReducer(initialDeck, { type: 'next', count: 1 })).toBe(initialDeck);
+    expect(deckReducer(initialDeck, { type: 'next', count: 1, direction: 'left' })).toBe(initialDeck);
   });
 
   it('shuffle reorders the remaining cards, starting from the top one', () => {
-    const state = run({ type: 'next', count }, { type: 'next', count });
+    const state = run(left, right);
     // random() = 0 always picks j = 0: [3,4,5,1,2] -> [4,5,1,2,3]
     const shuffled = deckReducer(state, { type: 'shuffle', ids, random: () => 0 });
 
     expect(shuffled.order).toEqual([4, 5, 1, 2, 3]);
-    expect(shuffled).toMatchObject({ index: 0, back: 0, shuffles: 1, lastMove: 'shuffle' });
+    expect(shuffled).toMatchObject({ index: 0, history: [], shuffles: 1, returnedFrom: null });
   });
 
   it.each([0, 0.3, 0.5, 0.99])('shuffle always changes the order (random = %d)', (value) => {
@@ -58,23 +65,23 @@ describe('deckReducer', () => {
   });
 
   it('shuffle starts a fresh history', () => {
-    const state = run({ type: 'next', count }, { type: 'shuffle', ids });
-    expect(deckReducer(state, { type: 'previous', count })).toBe(state);
+    const state = run(left, { type: 'shuffle', ids });
+    expect(deckReducer(state, back)).toBe(state);
   });
 });
 
 describe('swipeOutcome', () => {
   const { swipeThreshold: threshold, minSwipeDistance: minimum } = huntStack;
 
-  it('left is next, right is previous, once past the threshold', () => {
-    expect(swipeOutcome(-(threshold + 1), 0)).toBe('next');
-    expect(swipeOutcome(threshold + 1, 0)).toBe('previous');
+  it('throws the card the way it was swiped, once past the threshold', () => {
+    expect(swipeOutcome(-(threshold + 1), 0)).toBe('left');
+    expect(swipeOutcome(threshold + 1, 0)).toBe('right');
     expect(swipeOutcome(-(threshold - 1), 0)).toBe('none');
   });
 
   it('counts a short quick flick', () => {
-    expect(swipeOutcome(-40, -1000)).toBe('next');
-    expect(swipeOutcome(40, 1000)).toBe('previous');
+    expect(swipeOutcome(-40, -1000)).toBe('left');
+    expect(swipeOutcome(40, 1000)).toBe('right');
   });
 
   it('ignores tiny drags however fast', () => {

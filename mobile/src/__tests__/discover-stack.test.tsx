@@ -105,7 +105,7 @@ async function pressShuffle() {
   }
 }
 
-// Swipes the top card of the only stack on screen: left (next) or right (back).
+// Swipes the top card of the only stack on screen, either way (both move on to the next hunt).
 async function swipeTopCard(direction: 'left' | 'right') {
   const distance = (direction === 'left' ? -1 : 1) * (huntStack.swipeThreshold + 50);
   await act(async () => {
@@ -141,7 +141,8 @@ describe('Discover stack', () => {
     expect(await screen.findByText('Down under')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Shuffle' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
-    expect(screen.getByText('Swipe left for next, right to go back')).toBeOnTheScreen();
+    expect(screen.getByText('swipe ↔ to see next')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Previous card' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Start the hunt' })).toBeOnTheScreen();
     expect(screen.queryByText('Hunts nearby')).not.toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Open hunts' })).not.toBeOnTheScreen();
@@ -195,10 +196,10 @@ describe('Discover stack', () => {
 
     expect(screen.getByRole('button', { name: 'Shuffle' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
-    expect(screen.getByText('Swipe left for next, right to go back')).toBeOnTheScreen();
+    expect(screen.getByText('swipe ↔ to see next')).toBeOnTheScreen();
   });
 
-  it('on Discover, swiping left moves on and swiping right goes back through the history', async () => {
+  it('on Discover, a swipe either way moves on, and Previous card goes back through the history', async () => {
     await renderAt('/');
     const name = (id: number) => huntDisplayName(findHunt(String(id))!);
     await screen.findByText('1 of 3');
@@ -207,21 +208,22 @@ describe('Discover stack', () => {
     await swipeTopCard('left');
     expect(await screen.findByText('2 of 3')).toBeOnTheScreen();
     expect(topCardName()).toBe(name(34));
-    await swipeTopCard('left');
+    // Once there's a card to go back to, the button replaces the hint.
+    expect(screen.queryByText('swipe ↔ to see next')).toBeNull();
+    await swipeTopCard('right');
     expect(await screen.findByText('3 of 3')).toBeOnTheScreen();
     expect(topCardName()).toBe(name(21));
 
-    await swipeTopCard('right');
+    await fireEvent.press(screen.getByRole('button', { name: 'Previous card' }));
     expect(await screen.findByText('2 of 3')).toBeOnTheScreen();
     expect(topCardName()).toBe(name(34));
-    await swipeTopCard('right');
+    await fireEvent.press(screen.getByRole('button', { name: 'Previous card' }));
     expect(await screen.findByText('1 of 3')).toBeOnTheScreen();
     expect(topCardName()).toBe(name(31));
 
-    // Back at the start: nothing to go back to, so the card just bounces.
-    await swipeTopCard('right');
-    expect(screen.getByText('1 of 3')).toBeOnTheScreen();
-    expect(topCardName()).toBe(name(31));
+    // Back at the top of the stack: the hint returns.
+    expect(screen.queryByRole('button', { name: 'Previous card' })).toBeNull();
+    expect(screen.getByText('swipe ↔ to see next')).toBeOnTheScreen();
   });
 
   it('on Discover, Shuffle reorders the cards and starts from the top', async () => {
@@ -235,9 +237,9 @@ describe('Discover stack', () => {
     await pressShuffle();
     expect(screen.getByText('1 of 3')).toBeOnTheScreen();
     expect(topCardName()).toBe(name(21));
-    // A fresh history: right just bounces.
-    await swipeTopCard('right');
-    expect(topCardName()).toBe(name(21));
+    // A fresh history: nothing to go back to.
+    expect(screen.queryByRole('button', { name: 'Previous card' })).toBeNull();
+    expect(screen.getByText('swipe ↔ to see next')).toBeOnTheScreen();
   });
 
   it('Shuffle reorders the cards', async () => {

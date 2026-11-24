@@ -4,33 +4,27 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { StackCard } from '@/components/StackCard';
 import { huntStack } from '@/constants/theme';
 import type { Hunt } from '@/data/mockHunts';
+import type { SwipeDirection } from '@/lib/huntDeck';
 
 type Props = {
   // Visible hunts in deck order (see useHuntDeck).
   hunts: Hunt[];
   // Index of the hunt on top. The next ones cascade behind it, wrapping around.
   topIndex: number;
-  // Swiping the top card off to the left moves on to the next hunt.
-  onNext: () => void;
-  // Swiping right brings back the previous hunt (when canGoBack), otherwise it bounces.
-  onPrevious?: () => void;
-  canGoBack?: boolean;
-  // The top card was just brought back, so it comes in from the right.
-  returning?: boolean;
+  // Swiping the top card off either way moves on to the next hunt.
+  onNext: (direction: SwipeDirection) => void;
+  // The top card was just brought back (previous-card button), from this side.
+  returnedFrom?: SwipeDirection | null;
   // Changes on every shuffle, so the cards riffle.
   shuffles?: number;
   style?: StyleProp<ViewStyle>;
 };
 
-const noop = () => {};
-
 export function PostcardStack({
   hunts,
   topIndex,
   onNext,
-  onPrevious = noop,
-  canGoBack = false,
-  returning = false,
+  returnedFrom = null,
   shuffles = 0,
   style,
 }: Props) {
@@ -54,11 +48,9 @@ export function PostcardStack({
           depth={depth}
           fadeIn={mounted.current}
           canGoNext={hunts.length > 1}
-          canGoBack={canGoBack}
-          returning={returning && depth === 0}
+          returnedFrom={depth === 0 ? returnedFrom : null}
           riffleKey={shuffles}
           onSwiped={onNext}
-          onPrevious={onPrevious}
           gestureTestID={depth === 0 ? 'top-card' : undefined}
         />
       ))}
