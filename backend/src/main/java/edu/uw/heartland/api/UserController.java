@@ -7,6 +7,7 @@ import edu.uw.heartland.api.JsonUtil;
 import edu.uw.heartland.db.DuplicateRecordException;
 import edu.uw.heartland.db.NoRecordException;
 import io.javalin.Javalin;
+import io.javalin.http.BadRequestResponse;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
 import java.sql.SQLException;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import tools.jackson.core.JacksonException;
 
 /**
  * Container class for API routes - User API.
@@ -188,6 +190,39 @@ public final class UserController {
     Session.purge(u.id());
 
     ctx.result("{}").status(HttpStatus.OK);
+  }
+
+  /**
+   * /username route handler. Updates the username without invalidating sessions.
+   *
+   * @param ctx associated Context object
+   * @throws AuthException on authentication failure.
+   * @throws NoRecordException if the user does not exist.
+   * @throws DuplicateRecordException if the username is taken.
+   * @throws SQLException on database fault.
+   */
+  public static void username(Context ctx)
+      throws AuthException, NoRecordException, DuplicateRecordException, SQLException {
+    ctx.res().setHeader("Content-Type", "application/json");
+
+    Map<String, String> request;
+    try {
+      request = JsonUtil.parseJson(ctx.body());
+    } catch (JacksonException e) {
+      throw new BadRequestResponse("Expected a JSON object.");
+    }
+    if (request == null) {
+      throw new BadRequestResponse("Expected a JSON object.");
+    }
+    User u = new User(Session.validate(request.get("session_id")));
+
+    try {
+      u.setUsername(request.get("username"));
+    } catch (IllegalArgumentException e) {
+      throw new BadRequestResponse(e.getMessage());
+    }
+
+    ctx.result(JsonUtil.makeJson(Map.of("username", u.name()))).status(HttpStatus.OK);
   }
 
 }
