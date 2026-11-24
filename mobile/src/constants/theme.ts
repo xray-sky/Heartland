@@ -311,6 +311,17 @@ export const huntStack = {
   crossFadeMs: 180,
 } as const;
 
+// Location pill under the Discover title (Figma).
+export const locationBanner = {
+  height: 46,
+  borderWidth: 1.5,
+  fontSize: 17,
+  pinIcon: { width: 24, height: 30 },
+  // Soft bar shown while the area name loads.
+  placeholderWidth: '55%',
+  placeholderHeight: 14,
+} as const;
+
 export const nearbyHunts = {
   shuffleWidth: 110,
   actionsGap: 12,

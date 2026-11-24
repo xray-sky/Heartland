@@ -1,16 +1,16 @@
 import * as Location from 'expo-location';
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
-import { SvgXml } from 'react-native-svg';
 
 import { Button } from '@/components/Button';
+import { LocationBanner } from '@/components/LocationBanner';
 import { PostcardStack } from '@/components/PostcardStack';
 import { Screen } from '@/components/Screen';
 import { ScreenTitle } from '@/components/ScreenTitle';
-import { locationPin } from '@/constants/figmaSvgs';
-import { colors, fontSizes, fonts, nearbyHunts, radii, spacing } from '@/constants/theme';
+import { colors, fontSizes, nearbyHunts, spacing } from '@/constants/theme';
 import { getVisibleHunts } from '@/data/mockHunts';
 import type { Coords } from '@/lib/activeHunt';
+import { useAreaLabel } from '@/lib/areaLabel';
 import { redirectToLogin } from '@/lib/authRedirect';
 import { SWIPE_HINT, useHuntDeck } from '@/lib/huntDeck';
 import { getSession } from '@/lib/session';
@@ -18,7 +18,8 @@ import { startHunt } from '@/lib/startHunt';
 import { useNearbyHunts } from '@/lib/useNearbyHunts';
 
 export default function DiscoverScreen() {
-  const { response, loading, error } = useNearbyHunts();
+  const { response, loading, error, coords, locationDenied } = useNearbyHunts();
+  const area = useAreaLabel(coords, locationDenied);
   const deck = useHuntDeck(response == null ? [] : getVisibleHunts(response));
   const { hunts, topIndex, top } = deck;
   const [starting, setStarting] = useState(false);
@@ -53,14 +54,7 @@ export default function DiscoverScreen() {
   return (
     <Screen>
       <ScreenTitle title="Discover" />
-      <View style={styles.locationPill}>
-        <View style={styles.locationPin}>
-          <SvgXml xml={locationPin} width={24} height={30} />
-        </View>
-        <View style={styles.locationName}>
-          <Text style={styles.locationText}>University District, Seattle</Text>
-        </View>
-      </View>
+      <LocationBanner label={area} />
       {loading ? (
         <Text style={styles.status}>Finding hunts near you...</Text>
       ) : error != null ? (
@@ -110,35 +104,6 @@ export default function DiscoverScreen() {
 }
 
 const styles = StyleSheet.create({
-  locationPill: {
-    height: 46,
-    marginTop: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: radii.pill,
-    borderWidth: 1.5,
-    borderColor: colors.maroon,
-    backgroundColor: colors.cream,
-    overflow: 'hidden',
-  },
-  locationPin: {
-    width: 46,
-    height: 46,
-    marginLeft: -1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 23,
-    backgroundColor: colors.maroon,
-  },
-  locationName: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  locationText: {
-    fontFamily: fonts.heading,
-    fontSize: 17,
-    color: colors.maroonDark,
-  },
   stack: {
     marginTop: spacing.xl,
   },

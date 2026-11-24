@@ -149,6 +149,31 @@ describe('Discover stack', () => {
     expectDiscoverTabSelected();
   });
 
+  it('the location banner shows the area from the position Discover already has', async () => {
+    jest.mocked(Location.requestForegroundPermissionsAsync).mockClear();
+    jest.mocked(Location.getCurrentPositionAsync).mockClear();
+    jest.mocked(Location.reverseGeocodeAsync).mockResolvedValueOnce([
+      { district: 'Fremont', city: 'Seattle' } as Location.LocationGeocodedAddress,
+    ]);
+    await renderAt('/');
+
+    expect(await screen.findByLabelText('You are in Fremont, Seattle')).toBeOnTheScreen();
+    expect(screen.getByText('Fremont, Seattle')).toBeOnTheScreen();
+    expect(screen.queryByText('University District, Seattle')).toBeNull();
+    // One permission request and one fix, shared by the hunts and the banner.
+    expect(Location.requestForegroundPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(Location.getCurrentPositionAsync).toHaveBeenCalledTimes(1);
+    expect(Location.reverseGeocodeAsync).toHaveBeenLastCalledWith({ latitude: 47.6553, longitude: -122.3035 });
+  });
+
+  it('the location banner says "Location off" when access is denied', async () => {
+    jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValueOnce({ status: 'denied' } as Location.LocationPermissionResponse);
+    await renderAt('/');
+
+    expect(await screen.findByText('Location off')).toBeOnTheScreen();
+    expect(screen.getByText('Location access is needed to show nearby hunts.')).toBeOnTheScreen();
+  });
+
   it('returns to Discover from the back arrow', async () => {
     await openNearbyHunts();
 

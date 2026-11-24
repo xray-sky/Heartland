@@ -32,9 +32,12 @@ jest.mock('expo-camera', () => {
 });
 // Same as jest.setup.js, plus the Accuracy enum the Post screen reads.
 jest.mock('expo-location', () => ({
-  Accuracy: { High: 4 },
+  Accuracy: { High: 4, Balanced: 3 },
   requestForegroundPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
   getCurrentPositionAsync: jest.fn(async () => ({ coords: { latitude: 47.6553, longitude: -122.3035 } })),
+  // Discover's location banner.
+  reverseGeocodeAsync: jest.fn(async () => [{ district: 'University District', city: 'Seattle' }]),
+  watchPositionAsync: jest.fn(async () => ({ remove: jest.fn() })),
 }));
 
 const MY_SPOTS: Hunt[] = [

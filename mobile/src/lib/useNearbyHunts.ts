@@ -1,6 +1,7 @@
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useState } from 'react';
 
+import type { Coords } from '@/lib/activeHunt';
 import { ApiError, getNearby, type NearbyResponse } from '@/lib/api';
 import { handleUnauthorized } from '@/lib/authRedirect';
 import { getSession } from '@/lib/session';
@@ -12,6 +13,9 @@ export function useNearbyHunts() {
   const [response, setResponse] = useState<NearbyResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Where the hunts were loaded from, for the location banner (so it needn't ask again).
+  const [coords, setCoords] = useState<Coords | null>(null);
+  const [locationDenied, setLocationDenied] = useState(false);
 
   const refresh = useCallback(async () => {
     const session = getSession();
@@ -23,6 +27,7 @@ export function useNearbyHunts() {
 
     const permission = await Location.requestForegroundPermissionsAsync();
     if (permission.status !== 'granted') {
+      setLocationDenied(true);
       setError('Location access is needed to show nearby hunts.');
       setLoading(false);
       return;
@@ -30,6 +35,8 @@ export function useNearbyHunts() {
 
     try {
       const position = await Location.getCurrentPositionAsync({});
+      setLocationDenied(false);
+      setCoords({ latitude: position.coords.latitude, longitude: position.coords.longitude });
       const next = await getNearby(
         session,
         position.coords.latitude,
@@ -55,5 +62,5 @@ export function useNearbyHunts() {
     void refresh();
   }, [refresh]);
 
-  return { response, loading, error, refresh };
+  return { response, loading, error, refresh, coords, locationDenied };
 }
