@@ -275,21 +275,35 @@ export const postcard = {
 // Nearby Hunts stack: top card first, the others cascade 10pt lower each.
 export const huntStack = {
   maxHeight: 500,
+  // fan: which way (and how far, as a fraction of riffle.spreadX) each slot swings on Shuffle.
   cards: [
-    { top: 6, rotation: 0 },
-    { top: 16, rotation: 1.5 },
-    { top: 26, rotation: -1.5 },
+    { top: 6, rotation: 0, fan: -1 },
+    { top: 16, rotation: 1.5, fan: 1 },
+    { top: 26, rotation: -1.5, fan: -0.6 },
   ],
   // Room left under the lowest card (Figma: 500 - 26 - 433).
   bottomRoom: 41,
-  // Swipe further than this (pt) to move to the next hunt; the card then flies this far off.
-  swipeThreshold: 100,
+  // A swipe counts once its projected distance (pt) passes swipeThreshold: the drag so far plus
+  // velocity (pt/s) x velocityProjection (s), so a short quick flick is enough. Drags shorter
+  // than minSwipeDistance never count, so a tap-flick doesn't skip a card.
+  swipeThreshold: 80,
+  velocityProjection: 0.2,
+  minSwipeDistance: 20,
+  // The card flies this far off, and the previous card comes back in from this far right.
   flyOutDistance: 500,
-  // Degrees of tilt per pt dragged.
+  // Degrees of tilt per pt dragged, capped at maxSwipeTilt so the tilt stays slight.
   swipeTilt: 1 / 20,
+  maxSwipeTilt: 10,
+  // Dragging right moves the top card this fraction of the finger (rubber band).
+  rubberBand: 0.35,
   flyOutMs: 200,
   // Cards moving up a slot, and a new back card fading in.
   moveMs: 220,
+  // Shuffle: the cards swing out for outMs, then spring back with motion.spring (about 300ms
+  // in all). spreadX in pt, spreadTilt in degrees, for a card whose fan is 1.
+  riffle: { outMs: 110, spreadX: 22, spreadTilt: 6 },
+  // Reduce Motion: cards cross-fade over this instead of flying or sliding.
+  crossFadeMs: 180,
 } as const;
 
 export const nearbyHunts = {

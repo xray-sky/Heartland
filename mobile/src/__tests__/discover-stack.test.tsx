@@ -1,11 +1,13 @@
 import { Redirect, Stack, router as expoRouter } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor, within, type RenderRouterResult } from 'expo-router/testing-library';
 import { Alert, type AlertButton } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
 import * as Location from 'expo-location';
 
 import { findHunt, huntDisplayName, mockNearbyResponse, setNearbyResponse } from '@/data/mockHunts';
+import { huntStack } from '@/constants/theme';
 import { API_BASE_URL } from '@/lib/api';
 import { huntPhoto } from '@/lib/huntPhoto';
 import { clearSession, setSession } from '@/lib/session';
@@ -103,6 +105,23 @@ async function pressShuffle() {
   }
 }
 
+// Swipes the top card of the only stack on screen: left (next) or right (back).
+async function swipeTopCard(direction: 'left' | 'right') {
+  const distance = (direction === 'left' ? -1 : 1) * (huntStack.swipeThreshold + 50);
+  await act(async () => {
+    fireGestureHandler(getByGestureTestId('top-card'), [
+      { state: State.BEGAN, translationX: 0, velocityX: 0 },
+      { state: State.ACTIVE, translationX: distance, velocityX: 0 },
+      { state: State.END, translationX: distance, velocityX: 0 },
+    ]);
+  });
+}
+
+// Name of the hunt on top: the last card rendered.
+function topCardName() {
+  return screen.getAllByLabelText(/^Photo of /).at(-1)?.props.accessibilityLabel.replace('Photo of ', '');
+}
+
 function expectDiscoverTabSelected() {
   expect(screen.getByRole('tab', { name: 'Discover' }).props.accessibilityState).toEqual({ selected: true });
 }
@@ -120,7 +139,9 @@ describe('Discover stack', () => {
 
     expect(await screen.findByRole('heading', { name: 'Discover' })).toBeOnTheScreen();
     expect(await screen.findByText('Down under')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Skip' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Shuffle' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
+    expect(screen.getByText('Swipe left for next, right to go back')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Start the hunt' })).toBeOnTheScreen();
     expect(screen.queryByText('Hunts nearby')).not.toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Open hunts' })).not.toBeOnTheScreen();
@@ -149,7 +170,49 @@ describe('Discover stack', () => {
 
     expect(screen.getByRole('button', { name: 'Shuffle' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
-    expect(screen.getByText('Swipe to see next')).toBeOnTheScreen();
+    expect(screen.getByText('Swipe left for next, right to go back')).toBeOnTheScreen();
+  });
+
+  it('on Discover, swiping left moves on and swiping right goes back through the history', async () => {
+    await renderAt('/');
+    const name = (id: number) => huntDisplayName(findHunt(String(id))!);
+    await screen.findByText('1 of 3');
+    expect(topCardName()).toBe(name(31));
+
+    await swipeTopCard('left');
+    expect(await screen.findByText('2 of 3')).toBeOnTheScreen();
+    expect(topCardName()).toBe(name(34));
+    await swipeTopCard('left');
+    expect(await screen.findByText('3 of 3')).toBeOnTheScreen();
+    expect(topCardName()).toBe(name(21));
+
+    await swipeTopCard('right');
+    expect(await screen.findByText('2 of 3')).toBeOnTheScreen();
+    expect(topCardName()).toBe(name(34));
+    await swipeTopCard('right');
+    expect(await screen.findByText('1 of 3')).toBeOnTheScreen();
+    expect(topCardName()).toBe(name(31));
+
+    // Back at the start: nothing to go back to, so the card just bounces.
+    await swipeTopCard('right');
+    expect(screen.getByText('1 of 3')).toBeOnTheScreen();
+    expect(topCardName()).toBe(name(31));
+  });
+
+  it('on Discover, Shuffle reorders the cards and starts from the top', async () => {
+    await renderAt('/');
+    const name = (id: number) => huntDisplayName(findHunt(String(id))!);
+    await screen.findByText('1 of 3');
+    await swipeTopCard('left');
+    expect(await screen.findByText('2 of 3')).toBeOnTheScreen();
+
+    // Remaining from the top: 34, 21, 31. Every pick 0 turns them into 21, 31, 34.
+    await pressShuffle();
+    expect(screen.getByText('1 of 3')).toBeOnTheScreen();
+    expect(topCardName()).toBe(name(21));
+    // A fresh history: right just bounces.
+    await swipeTopCard('right');
+    expect(topCardName()).toBe(name(21));
   });
 
   it('Shuffle reorders the cards', async () => {

@@ -12,22 +12,16 @@ import { colors, fontSizes, fonts, nearbyHunts, radii, spacing } from '@/constan
 import { getVisibleHunts } from '@/data/mockHunts';
 import type { Coords } from '@/lib/activeHunt';
 import { redirectToLogin } from '@/lib/authRedirect';
+import { SWIPE_HINT, useHuntDeck } from '@/lib/huntDeck';
 import { getSession } from '@/lib/session';
 import { startHunt } from '@/lib/startHunt';
 import { useNearbyHunts } from '@/lib/useNearbyHunts';
 
 export default function DiscoverScreen() {
   const { response, loading, error } = useNearbyHunts();
-  const hunts = response == null ? [] : getVisibleHunts(response);
-  const [topIndex, setTopIndex] = useState(0);
-  const top = hunts[topIndex];
+  const deck = useHuntDeck(response == null ? [] : getVisibleHunts(response));
+  const { hunts, topIndex, top } = deck;
   const [starting, setStarting] = useState(false);
-
-  const skip = () => {
-    if (hunts.length > 0) {
-      setTopIndex((index) => (index + 1) % hunts.length);
-    }
-  };
 
   const start = async () => {
     if (top == null) return;
@@ -75,21 +69,31 @@ export default function DiscoverScreen() {
         <Text style={styles.status}>No hunts nearby right now.</Text>
       ) : (
         <>
-          <PostcardStack hunts={hunts} topIndex={topIndex} onNext={skip} style={styles.stack} />
+          <PostcardStack
+            hunts={hunts}
+            topIndex={topIndex}
+            onNext={deck.next}
+            onPrevious={deck.previous}
+            canGoBack={deck.canGoBack}
+            returning={deck.returning}
+            shuffles={deck.shuffles}
+            style={styles.stack}
+          />
           <View style={styles.counter}>
             <Text style={styles.counterPosition}>
               {topIndex + 1} of {hunts.length}
             </Text>
             <View style={styles.counterDot} />
-            <Text style={styles.counterHint}>swipe ↔ to shuffle</Text>
+            <Text style={styles.counterHint}>{SWIPE_HINT}</Text>
           </View>
           <View style={styles.actions}>
             <Button
-              label="Skip"
+              label="Shuffle"
               variant="secondary"
               size="large"
-              onPress={skip}
-              style={styles.skip}
+              haptic="impact"
+              onPress={deck.shuffle}
+              style={styles.shuffle}
             />
             <Button
               label={starting ? 'Starting...' : 'Start the hunt'}
@@ -156,7 +160,9 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: colors.line,
   },
+  // Wraps rather than overflowing on narrow phones.
   counterHint: {
+    flexShrink: 1,
     fontSize: fontSizes.small,
     color: colors.muted,
   },
@@ -170,7 +176,7 @@ const styles = StyleSheet.create({
     gap: nearbyHunts.actionsGap,
     marginTop: spacing.lg,
   },
-  skip: {
+  shuffle: {
     width: nearbyHunts.shuffleWidth,
   },
   start: {
