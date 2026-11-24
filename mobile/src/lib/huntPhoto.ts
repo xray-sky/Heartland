@@ -3,7 +3,7 @@ import { API_BASE_URL } from '@/lib/api';
 
 // Bundled images for the mock data, keyed by the mock photoUri.
 const MOCK_PHOTOS: Record<string, ImageSourcePropType> = {
-  'mock/hunt-bridge.jpg': require('../../assets/mock/hunt-bridge.jpg'),
+  'mock/hunt-bridge.jpg': require('../../assets/figma/home-down-under.png'),
   'mock/hunt-lighthouse.jpg': require('../../assets/mock/hunt-lighthouse.jpg'),
   'mock/hunt-lighthouse-park.png': require('../../assets/mock/hunt-lighthouse-park.png'),
   'mock/hunt-mural.png': require('../../assets/mock/hunt-mural.png'),

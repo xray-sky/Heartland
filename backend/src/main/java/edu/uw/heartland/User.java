@@ -535,6 +535,56 @@ public class User {
     return true;
   }
 
+  /**
+   * Change the user's username without changing their ID or sessions.
+   *
+   * @param requestedName requested username
+   * @throws IllegalArgumentException if the username is invalid.
+   * @throws DuplicateRecordException if another user has this username.
+   * @throws SQLException on database fault.
+   */
+  public void setUsername(final String requestedName)
+      throws DuplicateRecordException, SQLException {
+
+    if (requestedName == null) {
+      throw new IllegalArgumentException("Username is required.");
+    }
+
+    String newName = requestedName.trim();
+
+    if (newName.isEmpty() || newName.length() > 32) {
+      throw new IllegalArgumentException("Username must contain 1–32 characters.");
+    }
+
+    // Allow submitting the current name without treating it as a duplicate.
+    if (newName.equals(name)) {
+      return;
+    }
+
+    // Give a useful error before attempting the update.
+    try {
+      User existing = new User(newName);
+      if (!existing.id().equals(id())) {
+        throw new DuplicateRecordException("Username is already taken.");
+      }
+    } catch (NoRecordException e) {
+      // Available username.
+    }
+
+    try (Connection connection = Heartland.config().db().connect();
+        PreparedStatement statement = connection.prepareStatement(
+            "UPDATE Users SET name = ? WHERE id = ?")) {
+      statement.setString(1, newName);
+      statement.setInt(2, id());
+
+      if (statement.executeUpdate() != 1) {
+        throw new SQLException("Failed to update username.");
+      }
+    }
+
+    name = newName;
+  }
+
   // persist current object state to database
 
   private void update() throws SQLException {

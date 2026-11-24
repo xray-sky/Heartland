@@ -1,4 +1,4 @@
-import { Redirect, Stack } from 'expo-router';
+import { Redirect, Stack, router as expoRouter } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor, within, type RenderRouterResult } from 'expo-router/testing-library';
 import { Alert, type AlertButton } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -79,8 +79,8 @@ async function renderAt(initialUrl: string) {
 // The server mock (beforeEach, or mockServer in the test) must be in place before rendering.
 async function openNearbyHunts() {
   await renderAt('/');
-  await screen.findByText('Hunts nearby');
-  await fireEvent.press(await screen.findByRole('button', { name: 'Open hunts' }));
+  await screen.findByRole('heading', { name: 'Discover' });
+  await act(async () => expoRouter.push('/hunts'));
   expect(await screen.findByText('Nearby Hunts')).toBeOnTheScreen();
 }
 
@@ -115,10 +115,16 @@ describe('Discover stack', () => {
   });
   afterEach(() => clearSession());
 
-  it('pushes Nearby Hunts inside the Discover tab', async () => {
-    await openNearbyHunts();
+  it('shows the postcard stack directly on Discover', async () => {
+    await renderAt('/');
 
-    expect(router.getPathname()).toBe('/hunts');
+    expect(await screen.findByRole('heading', { name: 'Discover' })).toBeOnTheScreen();
+    expect(await screen.findByText('Down under')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Skip' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Start the hunt' })).toBeOnTheScreen();
+    expect(screen.queryByText('Hunts nearby')).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Open hunts' })).not.toBeOnTheScreen();
+    expect(router.getPathname()).toBe('/');
     expectDiscoverTabSelected();
   });
 
@@ -274,7 +280,7 @@ describe('Hunt flow (begin, abandon, verify, heart)', () => {
   // From Active Hunt back to Nearby Hunts, as a player would: Discover tab, then Open hunts.
   async function backToNearbyHunts() {
     await fireEvent.press(screen.getByRole('tab', { name: 'Discover' }));
-    await fireEvent.press(await screen.findByRole('button', { name: 'Open hunts' }));
+    await act(async () => expoRouter.push('/hunts'));
     expect(await screen.findByText('Nearby Hunts')).toBeOnTheScreen();
   }
 
@@ -498,7 +504,7 @@ describe('Hunt flow (begin, abandon, verify, heart)', () => {
     expect(await screen.findByText('You found it!')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Back to Discover' }));
-    await fireEvent.press(await screen.findByRole('button', { name: 'Open hunts' }));
+    await act(async () => expoRouter.push('/hunts'));
     await pressShuffle();
     await fireEvent.press(await screen.findByRole('button', { name: 'Start the hunt' }));
     await waitFor(() => expect(router.getPathname()).toBe('/hunts/34'));
