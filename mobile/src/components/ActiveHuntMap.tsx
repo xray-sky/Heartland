@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import MapView, { Circle } from 'react-native-maps';
 
-import { colors, discoverMap, fontSizes, activeMap, radii, spacing } from '@/constants/theme';
+import { colors, fontSizes, activeMap, radii, spacing } from '@/constants/theme';
 
 const MAP_RADIUS_METERS = 1609.34;
 const METERS_PER_DEGREE_LAT = 111320;
@@ -88,8 +88,8 @@ export function ActiveHuntMap({ startingLocation, children, style }: Props) {
             radius={MAP_RADIUS_METERS}
             strokeColor={colors.maroon}
             fillColor={colors.maroonFill}
-            strokeWidth={discoverMap.circleStrokeWidth}
-            lineDashPattern={[...discoverMap.circleDash]}
+            strokeWidth={activeMap.circleStrokeWidth}
+            lineDashPattern={[...activeMap.circleDash]}
           />
         </MapView>
       )}

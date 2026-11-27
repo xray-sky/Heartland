@@ -280,13 +280,6 @@ export const activeHunt = {
 // Map used during an active hunt.
 export const activeMap = {
   maxHeight: 635,
-} as const;
-
-// Discover's real map (react-native-maps).
-export const discoverMap = {
-  maxHeight: 396,
-  // Space around the search circle when the map zooms to fit it.
-  edgePadding: 40,
   circleStrokeWidth: 2,
   circleDash: [6, 6],
 } as const;
