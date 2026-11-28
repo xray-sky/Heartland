@@ -226,14 +226,6 @@ export const postcardStack = {
   ],
 } as const;
 
-export const huntsNearbyCard = {
-  height: 156,
-  infoTop: 21,
-  infoGap: 4,
-  // Extra space between the "Closest" line and the button.
-  buttonGap: 8,
-} as const;
-
 // Full postcard (Nearby Hunts).
 export const postcard = {
   width: 310,
