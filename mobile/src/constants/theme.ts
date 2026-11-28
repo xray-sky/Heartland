@@ -206,16 +206,6 @@ export const userSettings = {
   gap: 32,
 } as const;
 
-export const miniPostcard = {
-  photoWidth: 96,
-  photoHeight: 74,
-  padding: 6,
-  paddingBottom: 8,
-  gap: 6,
-  // Rotated cards counter-rotate a larger photo so it stays level and fills the frame.
-  rotatedPhoto: { width: 220, height: 147 },
-} as const;
-
 // Fanned stack in the "Hunts nearby" card, front card first.
 export const postcardStack = {
   width: 144,
