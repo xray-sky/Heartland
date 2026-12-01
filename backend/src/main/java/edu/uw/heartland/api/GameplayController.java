@@ -7,6 +7,7 @@ import edu.uw.heartland.Search;
 import edu.uw.heartland.Session;
 import edu.uw.heartland.User;
 import edu.uw.heartland.api.JsonUtil;
+import edu.uw.heartland.db.DuplicateRecordException;
 import edu.uw.heartland.db.NoRecordException;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
@@ -67,13 +68,14 @@ public final class GameplayController {
    * @throws GameplayException on attempt to break game state.
    * @throws AuthException on any kind of authentication failure.
    *     No such user, wrong password, locked account, failure to insert session, etc.
+   * @throws DuplicateRecordException if the user is already enrolled in an active search.
    * @throws NoRecordException if there is no matching location_id, or if our session
    *     id is orphaned (has no associated user - should never happen).
    * @throws SQLException on database fault.
    */
 
-  public static void begin(Context ctx)
-      throws GameplayException, AuthException, NoRecordException, SQLException {
+  public static void begin(Context ctx) throws GameplayException,
+      AuthException, DuplicateRecordException, NoRecordException, SQLException {
     ctx.res().setHeader("Content-Type", "application/json");
 
     Map<String, String> request = new HashMap<>();
@@ -81,9 +83,16 @@ public final class GameplayController {
 
     User u = new User(Session.validate(request.get("session_id")));
     Location loc = new Location(Integer.parseInt(request.get("location_id")));
+
+    // don't allow user to search for their own submitted location
+    if (u.name().equals(loc.getSubmitter())) {
+      logger.error("User {} tried to start search for own location {}.", u.name(), loc.getId());
+      throw new GameplayException("Can't search own location " + loc.getId());
+    }
+
     if (u.searching()) {
       logger.error("User {} tried to start new search while already enrolled in one.", u.name());
-      throw new GameplayException("" + loc.getId());
+      throw new DuplicateRecordException("" + loc.getId());
     }
 
     logger.debug("User {} starting search for location id {}", u.name());
