@@ -100,7 +100,6 @@ export function AuthForm({ mode, onSubmit, onSwitch }: Props) {
                 value={password}
               />
             </View>
-            {isLogin && <Text style={styles.link}>Forgot password?</Text>}
           </View>
 
           {error != null && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}

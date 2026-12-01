@@ -182,14 +182,17 @@ describe('Me stack', () => {
     expectMeTabSelected();
   });
 
-  it('change username, change password and report feedback say coming soon', async () => {
+  it('change username, change password and report feedback are disabled and marked coming soon', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     await openSettings();
 
+    expect(screen.getByText(/coming soon/i)).toBeOnTheScreen();
     for (const label of ['change username', 'change password', 'report feedback']) {
-      await fireEvent.press(screen.getByRole('button', { name: label }));
-      expect(alert).toHaveBeenLastCalledWith('Coming soon', expect.any(String));
+      const button = screen.getByRole('button', { name: label });
+      expect(button).toBeDisabled();
+      await fireEvent.press(button);
     }
+    expect(alert).not.toHaveBeenCalled();
     expect(router.getPathname()).toBe('/me/settings');
     alert.mockRestore();
   });
