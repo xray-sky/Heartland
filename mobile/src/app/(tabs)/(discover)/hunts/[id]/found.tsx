@@ -1,8 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { HeartButton } from '@/components/HeartButton';
 import { HuntNotFound } from '@/components/HuntNotFound';
 import { Postcard } from '@/components/Postcard';
 import { Screen } from '@/components/Screen';
@@ -25,15 +26,16 @@ function foundMessage(hunt: Hunt, elapsed: string | undefined): string {
   return Number.isFinite(seconds) ? `You found ${whose} in ${formatElapsed(seconds)}.` : `You found ${whose}.`;
 }
 
-type HeartState = 'idle' | 'sending' | 'hearted';
-
 // Found It: reveals the postcard of the hunt that was started (same id as Active Hunt).
 // `elapsed` (seconds) comes from /verify.
 export default function FoundItScreen() {
   const { id, elapsed } = useLocalSearchParams<{ id: string; elapsed?: string }>();
   const hunt = findHunt(id);
-  const [heart, setHeart] = useState<HeartState>('idle');
+  // Optimistic: true the moment it's tapped, back to false if /heart fails.
+  const [hearted, setHearted] = useState(false);
   const [heartError, setHeartError] = useState<string | null>(null);
+  // Set synchronously, so a fast double tap can't send two hearts before the re-render.
+  const heartInFlight = useRef(false);
 
   if (hunt == null) {
     return (
@@ -44,23 +46,28 @@ export default function FoundItScreen() {
     );
   }
 
-  // One heart per find: the button disables itself once /heart succeeds.
+  // One heart per visit. The heart fills and the count goes up straight away, then /heart is
+  // sent; if it fails, both roll back and the error is shown so the player can try again.
   const sendHeart = async () => {
+    if (hearted || heartInFlight.current) {
+      return;
+    }
     const session = getSession();
     if (session == null) {
       redirectToLogin();
       return;
     }
-    setHeart('sending');
+    heartInFlight.current = true;
+    setHearted(true);
     setHeartError(null);
     try {
       await heartSpot(session, hunt.id);
-      setHeart('hearted');
     } catch (caught) {
+      heartInFlight.current = false;
+      setHearted(false);
       if (handleUnauthorized(caught)) {
         return;
       }
-      setHeart('idle');
       setHeartError(caught instanceof ApiError ? caught.message : "Couldn't heart this spot.");
     }
   };
@@ -68,7 +75,12 @@ export default function FoundItScreen() {
   return (
     <Screen>
       <ScreenTitle title="You found it!" accent />
-      <Postcard hunt={hunt} label="Found!" style={styles.card} testID="found-postcard" />
+      <Postcard
+        hunt={hearted ? { ...hunt, hearts: hunt.hearts + 1 } : hunt}
+        label="Found!"
+        style={styles.card}
+        testID="found-postcard"
+      />
       <Text style={styles.message}>{foundMessage(hunt, elapsed)}</Text>
       {heartError != null && (
         <Text style={styles.error} role="alert">
@@ -76,15 +88,7 @@ export default function FoundItScreen() {
         </Text>
       )}
       <View style={styles.actions}>
-        <Button
-          label={heart === 'hearted' ? '♥ Hearted' : heart === 'sending' ? 'Hearting...' : '♡ Heart it'}
-          variant="secondary"
-          size="large"
-          haptic="impact"
-          disabled={heart !== 'idle'}
-          onPress={() => void sendHeart()}
-          style={styles.action}
-        />
+        <HeartButton hearted={hearted} disabled={hearted} onPress={() => void sendHeart()} style={styles.action} />
         <Button label="Back to Discover" size="large" onPress={backToDiscover} style={styles.action} />
       </View>
     </Screen>

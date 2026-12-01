@@ -142,6 +142,9 @@ export const motion = {
     // A tab easing back to inactive.
     tabOut: 160,
   },
+  // Heart it: the heart grows to heartPopScale over heartPopMs, then springs back (motion.spring).
+  heartPopScale: 1.4,
+  heartPopMs: 110,
   // Ease-out for timed animations: fast start, soft landing.
   easeOut: Easing.out(Easing.quad),
 } as const;
@@ -156,6 +159,8 @@ export const button = {
   paddingX: 20,
   paddingY: 10,
   paddingYLarge: 14,
+  // Between an icon and the label.
+  iconGap: 6,
   // User Settings buttons.
   heightXl: 57,
 } as const;
@@ -275,21 +280,55 @@ export const postcard = {
 // Nearby Hunts stack: top card first, the others cascade 10pt lower each.
 export const huntStack = {
   maxHeight: 500,
+  // fan: which way (and how far, as a fraction of riffle.spreadX) each slot swings on Shuffle.
   cards: [
-    { top: 6, rotation: 0 },
-    { top: 16, rotation: 1.5 },
-    { top: 26, rotation: -1.5 },
+    { top: 6, rotation: 0, fan: -1 },
+    { top: 16, rotation: 1.5, fan: 1 },
+    { top: 26, rotation: -1.5, fan: -0.6 },
   ],
   // Room left under the lowest card (Figma: 500 - 26 - 433).
   bottomRoom: 41,
-  // Swipe further than this (pt) to move to the next hunt; the card then flies this far off.
-  swipeThreshold: 100,
+  // A swipe counts once its projected distance (pt) passes swipeThreshold: the drag so far plus
+  // velocity (pt/s) x velocityProjection (s), so a short quick flick is enough. Drags shorter
+  // than minSwipeDistance never count, so a tap-flick doesn't skip a card.
+  swipeThreshold: 80,
+  velocityProjection: 0.2,
+  minSwipeDistance: 20,
+  // The card flies this far off, and a card brought back comes in from this far out.
   flyOutDistance: 500,
-  // Degrees of tilt per pt dragged.
+  // Degrees of tilt per pt dragged, capped at maxSwipeTilt so the tilt stays slight.
   swipeTilt: 1 / 20,
+  maxSwipeTilt: 10,
+  // A single card (nothing to swipe to) moves this fraction of the finger (rubber band).
+  rubberBand: 0.35,
   flyOutMs: 200,
+  // A finger moving further than this (pt) is a drag, not a tap on the card.
+  tapSlop: 10,
   // Cards moving up a slot, and a new back card fading in.
   moveMs: 220,
+  // Shuffle: the cards swing out for outMs, then spring back with motion.spring (about 300ms
+  // in all). spreadX in pt, spreadTilt in degrees, for a card whose fan is 1.
+  riffle: { outMs: 110, spreadX: 22, spreadTilt: 6 },
+  // Reduce Motion: cards cross-fade over this instead of flying or sliding.
+  crossFadeMs: 180,
+} as const;
+
+// Location pill under the Discover title (Figma).
+export const locationBanner = {
+  height: 46,
+  borderWidth: 1.5,
+  fontSize: 17,
+  pinIcon: { width: 24, height: 30 },
+  // Soft bar shown while the area name loads.
+  placeholderWidth: '55%',
+  placeholderHeight: 14,
+} as const;
+
+// "‹ Previous card" under the stack: a small pill, with a bigger touch area.
+export const deckHint = {
+  paddingX: 10,
+  paddingY: 4,
+  hitSlop: 10,
 } as const;
 
 export const nearbyHunts = {

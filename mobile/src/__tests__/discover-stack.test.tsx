@@ -1,11 +1,13 @@
 import { Redirect, Stack, router as expoRouter } from 'expo-router';
 import { act, fireEvent, renderRouter, screen, waitFor, within, type RenderRouterResult } from 'expo-router/testing-library';
 import { Alert, type AlertButton } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
 import * as Location from 'expo-location';
 
 import { findHunt, huntDisplayName, mockNearbyResponse, setNearbyResponse } from '@/data/mockHunts';
+import { huntStack } from '@/constants/theme';
 import { API_BASE_URL } from '@/lib/api';
 import { huntPhoto } from '@/lib/huntPhoto';
 import { clearSession, setSession } from '@/lib/session';
@@ -103,6 +105,23 @@ async function pressShuffle() {
   }
 }
 
+// Swipes the top card of the only stack on screen, either way (both move on to the next hunt).
+async function swipeTopCard(direction: 'left' | 'right') {
+  const distance = (direction === 'left' ? -1 : 1) * (huntStack.swipeThreshold + 50);
+  await act(async () => {
+    fireGestureHandler(getByGestureTestId('top-card'), [
+      { state: State.BEGAN, translationX: 0, velocityX: 0 },
+      { state: State.ACTIVE, translationX: distance, velocityX: 0 },
+      { state: State.END, translationX: distance, velocityX: 0 },
+    ]);
+  });
+}
+
+// Name of the hunt on top: the last card rendered.
+function topCardName() {
+  return screen.getAllByLabelText(/^Photo of /).at(-1)?.props.accessibilityLabel.replace('Photo of ', '');
+}
+
 function expectDiscoverTabSelected() {
   expect(screen.getByRole('tab', { name: 'Discover' }).props.accessibilityState).toEqual({ selected: true });
 }
@@ -120,12 +139,40 @@ describe('Discover stack', () => {
 
     expect(await screen.findByRole('heading', { name: 'Discover' })).toBeOnTheScreen();
     expect(await screen.findByText('Down under')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Skip' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Shuffle' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
+    expect(screen.getByText('swipe ↔ to see next')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Previous card' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Start the hunt' })).toBeOnTheScreen();
     expect(screen.queryByText('Hunts nearby')).not.toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Open hunts' })).not.toBeOnTheScreen();
     expect(router.getPathname()).toBe('/');
     expectDiscoverTabSelected();
+  });
+
+  it('the location banner shows the area from the position Discover already has', async () => {
+    jest.mocked(Location.requestForegroundPermissionsAsync).mockClear();
+    jest.mocked(Location.getCurrentPositionAsync).mockClear();
+    jest.mocked(Location.reverseGeocodeAsync).mockResolvedValueOnce([
+      { district: 'Fremont', city: 'Seattle' } as Location.LocationGeocodedAddress,
+    ]);
+    await renderAt('/');
+
+    expect(await screen.findByLabelText('You are in Fremont, Seattle')).toBeOnTheScreen();
+    expect(screen.getByText('Fremont, Seattle')).toBeOnTheScreen();
+    expect(screen.queryByText('University District, Seattle')).toBeNull();
+    // One permission request and one fix, shared by the hunts and the banner.
+    expect(Location.requestForegroundPermissionsAsync).toHaveBeenCalledTimes(1);
+    expect(Location.getCurrentPositionAsync).toHaveBeenCalledTimes(1);
+    expect(Location.reverseGeocodeAsync).toHaveBeenLastCalledWith({ latitude: 47.6553, longitude: -122.3035 });
+  });
+
+  it('the location banner says "Location off" when access is denied', async () => {
+    jest.mocked(Location.requestForegroundPermissionsAsync).mockResolvedValueOnce({ status: 'denied' } as Location.LocationPermissionResponse);
+    await renderAt('/');
+
+    expect(await screen.findByText('Location off')).toBeOnTheScreen();
+    expect(screen.getByText('Location access is needed to show nearby hunts.')).toBeOnTheScreen();
   });
 
   it('returns to Discover from the back arrow', async () => {
@@ -149,7 +196,64 @@ describe('Discover stack', () => {
 
     expect(screen.getByRole('button', { name: 'Shuffle' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
-    expect(screen.getByText('Swipe to see next')).toBeOnTheScreen();
+    expect(screen.getByText('swipe ↔ to see next')).toBeOnTheScreen();
+  });
+
+  it('on Discover, a swipe either way moves on, and Previous card goes back through the history', async () => {
+    await renderAt('/');
+    const name = (id: number) => huntDisplayName(findHunt(String(id))!);
+    await screen.findByText('1 of 3');
+    expect(topCardName()).toBe(name(31));
+
+    await swipeTopCard('left');
+    expect(await screen.findByText('2 of 3')).toBeOnTheScreen();
+    expect(topCardName()).toBe(name(34));
+    // Once there's a card to go back to, the button replaces the hint.
+    expect(screen.queryByText('swipe ↔ to see next')).toBeNull();
+    await swipeTopCard('right');
+    expect(await screen.findByText('3 of 3')).toBeOnTheScreen();
+    expect(topCardName()).toBe(name(21));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Previous card' }));
+    expect(await screen.findByText('2 of 3')).toBeOnTheScreen();
+    expect(topCardName()).toBe(name(34));
+    await fireEvent.press(screen.getByRole('button', { name: 'Previous card' }));
+    expect(await screen.findByText('1 of 3')).toBeOnTheScreen();
+    expect(topCardName()).toBe(name(31));
+
+    // Back at the top of the stack: the hint returns.
+    expect(screen.queryByRole('button', { name: 'Previous card' })).toBeNull();
+    expect(screen.getByText('swipe ↔ to see next')).toBeOnTheScreen();
+  });
+
+  it('on Discover, tapping the top postcard starts its hunt', async () => {
+    await renderAt('/');
+    await screen.findByText('1 of 3');
+    await swipeTopCard('left');
+    expect(await screen.findByText('2 of 3')).toBeOnTheScreen();
+
+    await act(async () => {
+      fireGestureHandler(getByGestureTestId('top-card-tap'), [{ state: State.BEGAN }, { state: State.ACTIVE }, { state: State.END }]);
+    });
+    expect(await screen.findByText('Active Hunt')).toBeOnTheScreen();
+    expect(router.getPathname()).toBe('/hunts/34');
+    expect(sentTo('/begin')).toEqual([{ session_id: 'test-session', location_id: 34 }]);
+  });
+
+  it('on Discover, Shuffle reorders the cards and starts from the top', async () => {
+    await renderAt('/');
+    const name = (id: number) => huntDisplayName(findHunt(String(id))!);
+    await screen.findByText('1 of 3');
+    await swipeTopCard('left');
+    expect(await screen.findByText('2 of 3')).toBeOnTheScreen();
+
+    // Remaining from the top: 34, 21, 31. Every pick 0 turns them into 21, 31, 34.
+    await pressShuffle();
+    expect(screen.getByText('1 of 3')).toBeOnTheScreen();
+    expect(topCardName()).toBe(name(21));
+    // A fresh history: nothing to go back to.
+    expect(screen.queryByRole('button', { name: 'Previous card' })).toBeNull();
+    expect(screen.getByText('swipe ↔ to see next')).toBeOnTheScreen();
   });
 
   it('Shuffle reorders the cards', async () => {
@@ -510,25 +614,63 @@ describe('Hunt flow (begin, abandon, verify, heart)', () => {
     await waitFor(() => expect(router.getPathname()).toBe('/hunts/34'));
   });
 
-  it('the heart calls /heart once, then disables itself', async () => {
+  // Likes shown on the Found It postcard.
+  function likesOnPostcard() {
+    return within(screen.getByTestId('found-postcard')).getByText(/ likes$/).props.children.join('');
+  }
+
+  it('the heart fills and the count goes up before /heart answers, then stays hearted', async () => {
     await openActiveHunt();
     await fireEvent.press(screen.getByRole('button', { name: 'Found it!' }));
+    const hearts = findHunt('31')!.hearts;
+    expect(await screen.findByTestId('found-postcard')).toBeOnTheScreen();
+    expect(likesOnPostcard()).toBe(`${hearts} likes`);
+    let answer: (reply: Reply) => void = () => {};
+    mockServer({ '/heart': () => new Promise<Reply>((resolve) => (answer = resolve)) });
 
-    await fireEvent.press(await screen.findByRole('button', { name: '♡ Heart it' }));
-    const hearted = await screen.findByRole('button', { name: '♥ Hearted' });
-    expect(hearted).toBeDisabled();
-    await fireEvent.press(hearted);
+    await fireEvent.press(screen.getByRole('button', { name: 'Heart it' }));
+    // Still waiting on the server, but already hearted.
+    expect(screen.getByRole('button', { name: 'Hearted' })).toBeDisabled();
+    expect(screen.getByTestId('heart-filled')).toBeOnTheScreen();
+    expect(likesOnPostcard()).toBe(`${hearts + 1} likes`);
+
+    await act(async () => answer({ body: {} }));
+    expect(screen.getByRole('button', { name: 'Hearted' })).toBeDisabled();
+    expect(likesOnPostcard()).toBe(`${hearts + 1} likes`);
     expect(sentTo('/heart')).toEqual([{ session_id: 'test-session', location_id: 31 }]);
   });
 
-  it('the heart stays pressable and shows the error when /heart fails', async () => {
+  it('one heart per visit: pressing again sends nothing', async () => {
     await openActiveHunt();
     await fireEvent.press(screen.getByRole('button', { name: 'Found it!' }));
-    mockServer({ '/heart': () => ({ status: 418, body: { message: 'Must have completed the search to have heart.' } }) });
 
-    await fireEvent.press(await screen.findByRole('button', { name: '♡ Heart it' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Heart it' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Hearted' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Hearted' }));
+    expect(sentTo('/heart')).toHaveLength(1);
+  });
+
+  it('rolls the heart and count back and shows the error when /heart fails', async () => {
+    await openActiveHunt();
+    await fireEvent.press(screen.getByRole('button', { name: 'Found it!' }));
+    const hearts = findHunt('31')!.hearts;
+    let answer: (reply: Reply) => void = () => {};
+    mockServer({ '/heart': () => new Promise<Reply>((resolve) => (answer = resolve)) });
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Heart it' }));
+    expect(likesOnPostcard()).toBe(`${hearts + 1} likes`);
+
+    await act(async () => answer({ status: 418, body: { message: 'Must have completed the search to have heart.' } }));
     expect(await screen.findByText('Must have completed the search to have heart.')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: '♡ Heart it' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Heart it' })).toBeEnabled();
+    expect(screen.getByTestId('heart-empty')).toBeOnTheScreen();
+    expect(likesOnPostcard()).toBe(`${hearts} likes`);
+
+    // And it can be tried again.
+    mockServer();
+    await fireEvent.press(screen.getByRole('button', { name: 'Heart it' }));
+    expect(await screen.findByRole('button', { name: 'Hearted' })).toBeDisabled();
+    expect(screen.queryByText('Must have completed the search to have heart.')).toBeNull();
   });
 
   it('shows "Hunt not found" rather than mock data when there is no /nearby response yet', async () => {

@@ -1,33 +1,29 @@
 import * as Location from 'expo-location';
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
-import { SvgXml } from 'react-native-svg';
 
 import { Button } from '@/components/Button';
+import { DeckHint } from '@/components/DeckHint';
+import { LocationBanner } from '@/components/LocationBanner';
 import { PostcardStack } from '@/components/PostcardStack';
 import { Screen } from '@/components/Screen';
 import { ScreenTitle } from '@/components/ScreenTitle';
-import { locationPin } from '@/constants/figmaSvgs';
-import { colors, fontSizes, fonts, nearbyHunts, radii, spacing } from '@/constants/theme';
+import { colors, fontSizes, nearbyHunts, spacing } from '@/constants/theme';
 import { getVisibleHunts } from '@/data/mockHunts';
 import type { Coords } from '@/lib/activeHunt';
+import { useAreaLabel } from '@/lib/areaLabel';
 import { redirectToLogin } from '@/lib/authRedirect';
+import { useHuntDeck } from '@/lib/huntDeck';
 import { getSession } from '@/lib/session';
 import { startHunt } from '@/lib/startHunt';
 import { useNearbyHunts } from '@/lib/useNearbyHunts';
 
 export default function DiscoverScreen() {
-  const { response, loading, error } = useNearbyHunts();
-  const hunts = response == null ? [] : getVisibleHunts(response);
-  const [topIndex, setTopIndex] = useState(0);
-  const top = hunts[topIndex];
+  const { response, loading, error, coords, locationDenied } = useNearbyHunts();
+  const area = useAreaLabel(coords, locationDenied);
+  const deck = useHuntDeck(response == null ? [] : getVisibleHunts(response));
+  const { hunts, topIndex, top } = deck;
   const [starting, setStarting] = useState(false);
-
-  const skip = () => {
-    if (hunts.length > 0) {
-      setTopIndex((index) => (index + 1) % hunts.length);
-    }
-  };
 
   const start = async () => {
     if (top == null) return;
@@ -59,14 +55,7 @@ export default function DiscoverScreen() {
   return (
     <Screen>
       <ScreenTitle title="Discover" />
-      <View style={styles.locationPill}>
-        <View style={styles.locationPin}>
-          <SvgXml xml={locationPin} width={24} height={30} />
-        </View>
-        <View style={styles.locationName}>
-          <Text style={styles.locationText}>University District, Seattle</Text>
-        </View>
-      </View>
+      <LocationBanner label={area} />
       {loading ? (
         <Text style={styles.status}>Finding hunts near you...</Text>
       ) : error != null ? (
@@ -75,21 +64,30 @@ export default function DiscoverScreen() {
         <Text style={styles.status}>No hunts nearby right now.</Text>
       ) : (
         <>
-          <PostcardStack hunts={hunts} topIndex={topIndex} onNext={skip} style={styles.stack} />
+          <PostcardStack
+            hunts={hunts}
+            topIndex={topIndex}
+            onNext={deck.next}
+            returnedFrom={deck.returnedFrom}
+            onPressTop={starting ? undefined : () => void start()}
+            shuffles={deck.shuffles}
+            style={styles.stack}
+          />
           <View style={styles.counter}>
             <Text style={styles.counterPosition}>
               {topIndex + 1} of {hunts.length}
             </Text>
             <View style={styles.counterDot} />
-            <Text style={styles.counterHint}>swipe ↔ to shuffle</Text>
+            <DeckHint canGoBack={deck.canGoBack} onPrevious={deck.previous} hintStyle={styles.counterHint} />
           </View>
           <View style={styles.actions}>
             <Button
-              label="Skip"
+              label="Shuffle"
               variant="secondary"
               size="large"
-              onPress={skip}
-              style={styles.skip}
+              haptic="impact"
+              onPress={deck.shuffle}
+              style={styles.shuffle}
             />
             <Button
               label={starting ? 'Starting...' : 'Start the hunt'}
@@ -106,35 +104,6 @@ export default function DiscoverScreen() {
 }
 
 const styles = StyleSheet.create({
-  locationPill: {
-    height: 46,
-    marginTop: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: radii.pill,
-    borderWidth: 1.5,
-    borderColor: colors.maroon,
-    backgroundColor: colors.cream,
-    overflow: 'hidden',
-  },
-  locationPin: {
-    width: 46,
-    height: 46,
-    marginLeft: -1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 23,
-    backgroundColor: colors.maroon,
-  },
-  locationName: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  locationText: {
-    fontFamily: fonts.heading,
-    fontSize: 17,
-    color: colors.maroonDark,
-  },
   stack: {
     marginTop: spacing.xl,
   },
@@ -157,8 +126,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.line,
   },
   counterHint: {
-    fontSize: fontSizes.small,
-    color: colors.muted,
+    flexShrink: 1,
   },
   status: {
     marginTop: spacing.sm,
@@ -170,7 +138,7 @@ const styles = StyleSheet.create({
     gap: nearbyHunts.actionsGap,
     marginTop: spacing.lg,
   },
-  skip: {
+  shuffle: {
     width: nearbyHunts.shuffleWidth,
   },
   start: {

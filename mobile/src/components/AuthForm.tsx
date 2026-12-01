@@ -1,3 +1,4 @@
+import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -52,9 +53,19 @@ export function AuthForm({ mode, onSubmit, onSwitch }: Props) {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={styles.container}>
+      style={styles.container}
+      testID="auth-background">
+      {/* White status bar text on the maroon background. */}
+      <StatusBar style="light" />
+      {/* Fills the whole screen edge to edge; the content is centred in what's left inside the
+          safe area, so it fits any screen height and scrolls if it doesn't. */}
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: Math.max(insets.top, 0) + 220 }]}
+        style={styles.scroll}
+        testID="auth-scroll"
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + spacing.xl },
+        ]}
         keyboardShouldPersistTaps="handled">
         <View style={styles.branding}>
           <Text style={styles.brand}>Heartland</Text>
@@ -127,16 +138,15 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.maroon,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 36,
-    overflow: 'hidden',
+  },
+  scroll: {
+    flex: 1,
   },
   content: {
     flexGrow: 1,
     alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: spacing.xl,
-    paddingBottom: 80,
     gap: 48,
   },
   branding: {
