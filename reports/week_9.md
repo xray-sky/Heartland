@@ -11,7 +11,7 @@ https://courses.cs.washington.edu/courses/cse403/26au/project/project.html#weekl
 ## Elliott
 
 * *Last week’s goals*: Complete remaining front-end work, emphasizing the stampbook and user screen with hunts posted. 
-* *Progress and issues*: 
+* *Progress and issues*: successfully set up stampbook and user screen with posted hunts. 
 * *Plans and goals for next week*: 
 
 ## Noah
