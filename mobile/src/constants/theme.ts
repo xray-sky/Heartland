@@ -211,44 +211,6 @@ export const userSettings = {
   gap: 32,
 } as const;
 
-// Map placeholder. Image/circle sizes and offsets come from the Figma frames.
-export const mapPlaceholder = {
-  youDot: 18,
-  // "You are here" label sits this far below the dot's centre.
-  youLabelOffset: 17,
-  // Bottom of the radius label sits this far above the bottom of the circle.
-  radiusLabelInset: 21,
-  views: {
-    // Discover: search radius centred on you.
-    search: {
-      maxHeight: 396,
-      image: { width: 578, height: 535, left: -142, top: -5 },
-      circle: { width: 323, height: 317 },
-      // You, relative to the map centre; the circle, relative to you.
-      youOffset: { x: 0, y: 0 },
-      circleOffset: { x: 0, y: 0 },
-    },
-    // Active Hunt: zoomed in, with the hunt's area just off your position.
-    hunt: {
-      maxHeight: 635,
-      image: { width: 1305, height: 1207, left: -667, top: -137 },
-      circle: { width: 251, height: 245 },
-      youOffset: { x: 4, y: -20 },
-      circleOffset: { x: 17.5, y: 15.5 },
-    },
-  },
-} as const;
-
-export const miniPostcard = {
-  photoWidth: 96,
-  photoHeight: 74,
-  padding: 6,
-  paddingBottom: 8,
-  gap: 6,
-  // Rotated cards counter-rotate a larger photo so it stays level and fills the frame.
-  rotatedPhoto: { width: 220, height: 147 },
-} as const;
-
 // Fanned stack in the "Hunts nearby" card, front card first.
 export const postcardStack = {
   width: 144,
@@ -257,14 +219,6 @@ export const postcardStack = {
     { left: 23.5, top: 2, rotation: -5 },
     { left: 8, top: 29, rotation: 7 },
   ],
-} as const;
-
-export const huntsNearbyCard = {
-  height: 156,
-  infoTop: 21,
-  infoGap: 4,
-  // Extra space between the "Closest" line and the button.
-  buttonGap: 8,
 } as const;
 
 // Full postcard (Nearby Hunts).
@@ -344,11 +298,9 @@ export const activeHunt = {
   actionsInset: { side: 17, bottom: 12 },
 } as const;
 
-// Discover's real map (react-native-maps).
-export const discoverMap = {
-  maxHeight: 396,
-  // Space around the search circle when the map zooms to fit it.
-  edgePadding: 40,
+// Map used during an active hunt.
+export const activeMap = {
+  maxHeight: 635,
   circleStrokeWidth: 2,
   circleDash: [6, 6],
 } as const;
