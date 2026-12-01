@@ -120,8 +120,15 @@ public final class LocationController {
     Double radius = Double.parseDouble(request.get("radius"));
 
     logger.debug("searching nearby within {}m, at {} / {}", radius, latitude, longitude);
-    List<Location> nearby =
-        Location.nearby(latitude.doubleValue(), longitude.doubleValue(), radius.doubleValue());
+
+    // filter out user's own submissions
+    List<Location> nearby = new ArrayList<>();
+    for (Location l :
+        Location.nearby(latitude.doubleValue(), longitude.doubleValue(), radius.doubleValue())) {
+      if (!l.getSubmitter().equals(u.name())) {
+        nearby.add(l);
+      }
+    }
 
     List<Integer> found = u.trophyLocations();
     List<Integer> foundNearby = new ArrayList<>();

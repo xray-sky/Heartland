@@ -168,6 +168,7 @@ valid session token.
          location_id (as a String) of the active hunt.
 * **418 I'm a teapot** `{ message: [string] }`
          <br>Attempt made to begin a hunt for a previously completed location.
+         <br>Attempt made to begin a hunt for a location this user submitted.
 
 ### /verify - check win condition
 
@@ -207,7 +208,7 @@ valid session token.
 * **404 Not Found** `{ message: [string] }`
          <br>Invalid location ID
 
-### /nearby - nearby locations to potentially explore
+### /nearby - nearby locations to potentially explore. excludes user's own submissions.
 
 **POST**
 `{ latitude: [float], longitude: [float], radius: [float; in meters] }`
