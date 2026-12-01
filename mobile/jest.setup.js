@@ -30,6 +30,9 @@ jest.mock('react-native-maps', () => {
           initialRegion: this.props.initialRegion,
           showsUserLocation: this.props.showsUserLocation,
           scrollEnabled: this.props.scrollEnabled,
+          zoomEnabled: this.props.zoomEnabled,
+          pitchEnabled: this.props.pitchEnabled,
+          rotateEnabled: this.props.rotateEnabled,
         },
         this.props.children,
       );

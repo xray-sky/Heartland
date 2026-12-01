@@ -20,7 +20,10 @@ describe('ActiveHuntMap', () => {
     expect(circle.props.strokeColor).toBe(colors.maroon);
 
     expect(screen.getByTestId('map-view').props.showsUserLocation).toBe(true);
-    expect(screen.getByTestId('map-view').props.scrollEnabled).toBe(false);
+    expect(screen.getByTestId('map-view').props.scrollEnabled).toBe(true);
+    expect(screen.getByTestId('map-view').props.zoomEnabled).toBe(true);
+    expect(screen.getByTestId('map-view').props.pitchEnabled).toBe(true);
+    expect(screen.getByTestId('map-view').props.rotateEnabled).toBe(true);
     const region = screen.getByTestId('map-view').props.initialRegion;
     expect(region.latitude).toBe(47.66);
     expect(region.longitude).toBe(-122.31);
