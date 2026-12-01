@@ -191,6 +191,17 @@ describe('Me stack', () => {
     alert.mockRestore();
   });
 
+  it('opens the How to play guide from User Settings', async () => {
+    await openSettings();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'how to play' }));
+
+    expect(router.getPathname()).toBe('/me/how-to-play');
+    expect(await screen.findByText('How to play')).toBeOnTheScreen();
+    expect(screen.getByText('Heartland is a neighborhood discovery game for all ages, encouraging newcomers and longtime residents alike to go out, explore, and connect with interesting locations around them.')).toBeOnTheScreen();
+    expectMeTabSelected();
+  });
+
   it('log out clears the session, tells the server, and returns to Login', async () => {
     await openSettings();
 
