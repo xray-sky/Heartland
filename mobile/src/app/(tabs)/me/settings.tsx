@@ -36,6 +36,7 @@ export default function UserSettingsScreen() {
       </View>
 
       <View style={styles.list}>
+        <Button label="how to play" variant="cream" size="xl" onPress={() => router.push('/me/how-to-play')} />
         <Button label="log out" variant="cream" size="xl" onPress={logOut} />
         <Button label="change username" variant="cream" size="xl" onPress={() => comingSoon('Changing your username')} />
         <Button label="change password" variant="cream" size="xl" onPress={() => comingSoon('Changing your password')} />
