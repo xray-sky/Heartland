@@ -1,99 +1,82 @@
 # Heartland User Guide
 
-## Introduction
+## Welcome
 
 Heartland is a neighborhood discovery game for all ages, encouraging newcomers
 and longtime residents alike to go out, explore, and connect with interesting
 locations around them.
 
-Users are offered photos of nearby locations within reasonable walking distance
-of wherever they are, and challenged to find the actual place by going there and
-claiming the win. If you are within approximately 50 feet of the correct location,
-congratulations! If not, you are encouraged to keep looking.
+Pick a photo of a spot near you, walk there, and claim it when you are within
+about 50 feet. Then post your own favorite spots for others to find. Casual
+players can treat exploring as its own reward; competitive players can climb
+the leaderboards.
 
-Users are also encouraged to submit their own interesting locations for others to find.
-
-Heartland may be enjoyed by casual and competitive users alike. Casual users will
-find exploration its own reward. Competitive users may track their progress up
-the leaderboards, which rank Heartland users according to an assortment of parameters.
-
-**Note:** This user guide contains forward looking statements. Some functions
-may not be fully implemented yet.
+The same guide is in the app: **Me → Settings (gear) → how to play**.
 
 ## Logging in
 
-When you first open the Heartland mobile app, you will be presented with a login
-screen. Enter your username and password, and touch the "log in" button.
+Log in with your username and password.
 
-## Joining the Heartland Community
-
-If you do not already have a username and password, you will need to sign up.
-Heartland collects no personal information apart from a username and password, and is
-free to join.
-
-Enter a username and password, and touch the "create account" button. The password
-must be at least 8 characters.
-
-If the account is created successfully, you will automatically be logged in.
+New here? Tap **New here? Sign up**, choose a username and a password of at
+least 8 characters, and tap **Create Account**. Heartland asks for nothing
+else, and you are logged in straight away.
 
 ## Playing Heartland
 
-There are four icons at the bottom of the screen. Select one to change the current
-display:
+Use the four tabs at the bottom of the screen: **Discover**, **Post**,
+**Ranks** and **Me**.
 
 ### Discover
 
-You are presented with a map view centered on your
-current location, with a circle showing the boundary within which nearby locations
-may be hunted for. Changing your location (physically moving around) changes the
-area included within the circle; the map stays centered on you. Touch the "open hunts"
-button to see the nearby locations available to search.
+Discover shows the area you are in and a deck of postcards: photos of spots
+within about a mile of you. Spots you have already found, and spots you posted
+yourself, are left out.
 
-Nearby locations available to find are presented in a "postcard" view which can be
-swiped through individually, or shuffled. Once you have identified a promising location
-which you would like to hunt for, touch the "start the hunt" button.
+* Swipe a card either way to see the next one.
+* Tap **Previous card** to go back.
+* Tap **Shuffle** to mix up the deck.
 
-#### Hunting a location
+When a spot looks promising, tap the top card or **Start the hunt**.
 
-Using clues from the photo and the provided map view, explore the nearby area. Once
-you think you have arrived at the correct spot, touch the "found it!" button. If your
-current location is within approximately 50 feet of the place the photo was taken,
-you win! The time it took you to find the location is recorded, and you may play
-again, searching for a different location.
+### Hunting a spot
 
-If you are not at the correct location, you may continue searching for however long
-you need. There is no penalty for incorrectly guessing.
+The hunt screen shows the photo and a map with a one-mile circle around where
+you started. Explore, and when you think you are there, tap **Found it!**
 
-Once you have successfully found a location, it becomes a "trophy" and is not available
-to hunt again.
+* **Within about 50 feet?** You found it! Your time is saved, and you can
+  heart the spot if you liked it. Found spots go into Your Finds and don't
+  come back to Discover.
+* **Not quite?** Keep looking. There is no penalty for guessing.
 
-#### Abandoning a hunt
+To stop, tap **Abandon Hunt**. You can start that spot again later, and your
+time carries on from where you left off. If you start a new hunt while another
+is in progress, Heartland asks whether to resume the old one or abandon it.
 
-If you are unable to find the location, or wish to stop playing for any reason, touch
-the "abandon hunt" button. An abandoned hunt may be resumed later with no penalty.
+You can't hunt the spots you posted yourself.
 
 ### Post
 
-Heartland is player-supported. We rely on users to contribute interesting locations
-in their own neighborhoods, to provide locations for other Heartland users to hunt
-for. Posting locations is how this happens.
+Take a photo of a spot you love, then give it a name: **required, up to 32
+characters**. Make the name a hint, not the answer. Your phone adds the
+location, so post while you are standing at the spot. Tap **Post spot** when
+you are happy, or retake the photo.
 
-Touch the camera shutter button to take a photo of the location you wish to submit.
-You will be shown a preview, and prompted to name the location, or retake the photo.
-A name is not mandatory, but if you do provide one try not to give the location away.
-Touch the "post spot" button once you are satisfied with the submission.
-
-Keep in mind that people will come looking for these locations; avoid posting locations
-on private property, or in places which require paid admission. Dangerous or other
-kinds of problematic locations are subject to moderation; if it becomes a pattern
-you may lose your posting privileges.
-
-You may not hunt for your own locations.
+People will come looking, so please skip private property, places that charge
+admission, and anywhere unsafe.
 
 ### Ranks
 
-See the top players in various categories such as spots found and spots posted, and where you rank in relation with other users.
+Two leaderboards:
+
+* **Explorers** ranks players by how many spots they have found.
+* **Spots** ranks spots by how many hearts they have.
 
 ### Me
 
-View your player profile information, change your username or password, log out, or report feedback.
+Your stamp book:
+
+* **Your Spots** shows the spots you posted and their hearts.
+* **Your Finds** shows the spots you found and how long each took.
+
+Tap the gear to open **Settings**, where you can log out or read this guide.
+Changing your username or password and sending feedback are not available yet.
