@@ -79,10 +79,10 @@ export function ActiveHuntMap({ startingLocation, children, style }: Props) {
           style={styles.map}
           initialRegion={mapRegion}
           showsUserLocation
-          zoomEnabled={false}
-          scrollEnabled={false}
-          pitchEnabled={false}
-          rotateEnabled={false}>
+          zoomEnabled
+          scrollEnabled
+          pitchEnabled
+          rotateEnabled>
           <Circle
             center={startingLocation}
             radius={MAP_RADIUS_METERS}
