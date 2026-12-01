@@ -40,7 +40,6 @@ https://uw-heartland.atlassian.net/jira/software/projects/HEAR/boards/1?filter=a
 * **Quit the current hunt** API functional for week 5. UI in progress.
 * **Upload a photo / create a new hunt** API functional for week 5. UI in progress.
 * **Check the leaderboard** API functional for week 6. UI in progress.
-* **Change a user password** Not started.
 
 ## Repository structure
 
@@ -53,7 +52,7 @@ part of the repo.
 
 # Backend API (`backend/`)
 
-Java 21, with maven. See `docs/build_backend.md` for lint/test/build instructions.
+Java 21, with maven. See `doc/build_backend.md` for lint/test/build instructions.
 
 ### Layout
 
