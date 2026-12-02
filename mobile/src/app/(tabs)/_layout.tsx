@@ -5,9 +5,10 @@ import { TabIcon, type TabIconName } from '@/components/TabIcon';
 import { tabBar } from '@/constants/theme';
 
 function icon(name: TabIconName): BottomTabNavigationOptions['tabBarIcon'] {
-  return ({ focused, color }) => (
+  const TabBarIcon: NonNullable<BottomTabNavigationOptions['tabBarIcon']> = ({ focused, color }) => (
     <TabIcon name={name} color={color} strokeWidth={focused ? tabBar.strokeActive : tabBar.strokeInactive} />
   );
+  return TabBarIcon;
 }
 
 export default function TabsLayout() {

@@ -1,260 +1,229 @@
-# API Reference (draft)
+# API Reference
 
-Non-authentication methods require parameters
-         <br>`{ session_id: [string] }`
+Checked against the routes in `backend/src/main/java/edu/uw/Heartland.java`
+and their handlers in `backend/src/main/java/edu/uw/heartland/api/`.
 
-and may return
+## Conventions
 
-* **401 Unauthorized** `{ message: [string] }`
-         <br>Invalid session token
-         <br>Session expired - login auth required
+* Every endpoint is **POST** with a JSON body, except `/submit` (multipart),
+  `GET /status` and `GET /photos/...`.
+* All endpoints except `/join` and `/login` require
+  `{ session_id: [string] }` in the body.
+* Timestamps are returned as ISO-8601 date-time strings.
+* Every error response has the body `{ message: [string] }`.
 
-Several methods may return **418 I'm a teapot** to indicate some kind of
-gameplay violation (claiming victory for a search one has not started,
-trying to start a new search before abandoning the current one, etc.)
+### Status codes
 
-All methods may additionally return for unspecified error conditions:
+| Code | Meaning |
+|---|---|
+| **200 OK** | Success |
+| **400 Bad Request** | Invalid JSON or username (`/username` only) |
+| **401 Unauthorized** | Missing, invalid or expired session; wrong password; password too short |
+| **404 Not Found** | No such user, location, search or leaderboard; photo has no GPS data; `/verify` not close enough |
+| **409 Conflict** | Username taken; already on a hunt |
+| **418 I'm a teapot** | A game rule was broken (e.g. verifying while not on a hunt, re-starting a found spot, hunting your own spot) |
+| **500 Internal Server Error** | Anything else, **including missing or malformed fields** (e.g. a non-numeric `location_id`) |
 
-* **400 Bad Request** `{ message: [string] }`
-* **500 Internal Server Error** `{ message: [string] }`
+### Location object
+
+Returned by `/location`, `/nearby`, and `most_hearted` in `/profile`:
+
+`{ id: [integer], name: [string], photoUri: [string], hearts: [integer], submitter: [string] }`
+
+`photoUri` is a full S3 URL on the deployed server, or the stored path
+(e.g. `./photos/name.jpg`) in local SQLite mode. `name` may be empty.
 
 ## User Controller
 
-### /history - user's search history (sorted: most recently started, to least)
-
-**POST**
-`{ session_id: [string] }`
-
-#### Returns
-
-* **200 OK** `{ count: [integer], history: [array of location/search hybrid objects] }`
-
-**Note:** Location/Search hybrid object has the following structure.
-
-`{ location_id: [integer],
-          name: [string],
-     photo_uri: [string],
-    start_time: [formatted date string],
-      end_time: [formatted date string],
-  elapsed_time: [integer (seconds)],
-     completed: [boolean],
-         tries: [integer] }`
-
 ### /join - create account
 
-**POST**
-`{ username: [string], password: [string] }`
+**POST** `{ username: [string], password: [string] }`
 
-#### Returns
-
-* **200 OK** `{ session_id: [string], expires: [date] }`
-* **401 Unauthorized** `{ message: [string] }`
-         <br>Password requirements not met (currently: at least 6 chars)
-* **409 Conflict** `{ message: [string] }`
-         <br>Username already exists
+* **200 OK** `{ session_id: [string], expires: [date-time] }` (the new user is logged in)
+* **401 Unauthorized**: password shorter than **8** characters
+* **409 Conflict**: username already exists
+* **500 Internal Server Error** `{ message: "Unknown failure creating user." }`
+  (e.g. a username longer than 32 characters on PostgreSQL)
 
 ### /login - user login
 
-**POST**
-`{ username: [string], password: [string] }`
+**POST** `{ username: [string], password: [string] }`
 
-#### Returns
+* **200 OK** `{ session_id: [string], expires: [date-time] }`
+* **401 Unauthorized**: wrong username or password, or locked account
 
-* **200 OK** `{ session_id: [string], expires: [date] }`
-* **401 Unauthorized** `{ message: [string] }`
-         <br>Authentication failure
+### /logout - user logout
 
-### /logout - user logout (removes user sessions)
+**POST** `{ session_id: [string] }`
 
-**POST**
-`{ session_id: [string] }`
+Removes **all** of the user's sessions.
 
-#### Returns
+* **200 OK** `{}`
+* **401 Unauthorized**
 
-* **200 OK** `{ }`
-* **401 Unauthorized** `{ message: [string] }`
-         <br>Authentication failure
+### /password - change password
 
-### /profile - user profile info
+**POST** `{ session_id: [string], password: [string] }`
 
-**POST**
-`{ session_id: [string], username: [string] }`
+On success all of the user's sessions are removed; log in again with the
+new password.
 
-#### Returns
+* **200 OK** `{}`
+* **401 Unauthorized**: invalid session, or password shorter than **8** characters
 
-* **200 OK** `{ name: [string - user name],
-     total_completed: [integer - number of completed searches],
-        total_hearts: [integer - number of hearts received for submitted locations],
-         search_rank: [integer - # of completed searches ranking vs. all users],
-        most_hearted: [array - top 5 most hearted locations submitted by this user],
-  recently_completed: [array - top 5 most recently completed searches by this user],
-  quickest_completed: [array - top 5 most quickly found locations by this user] }`
+### /username - change username
 
-**Note:** Returned arrays are in sorted order, most to least. There may be at most 5
-elements present, and at minimum 0 (zero).
+**POST** `{ session_id: [string], username: [string] }`
 
-**Note:** Most Hearted array elements are Locations, as returned by `/location`
-
-**Note:** Most Recently Completed array elements have the following structure.
-
-`{ location_id: [integer],
-          name: [string],
-     photo_uri: [string],
-      end_time: [formatted date string] }`
-
-**Note:** Quickest Completed array elements have the following structure.
-
-`{ location_id: [integer],
-          name: [string],
-     photo_uri: [string],
-  elapsed_time: [integer (seconds)] }`
-
-### /password - change user password
-
-**POST**
-`{ session_id: [string], password: [string] }`
-
-**Note:** user is logged out (existing session token(s) invalidated) on
-successful password change, and must `/login` using new password to obtain
-valid session token.
-
-#### Returns
-
-* **200 OK** `{ }`
-* **401 Unauthorized** `{ message: [string] }`
-         <br>Password requirements not met (currently: at least 8 chars)
-         <br>Authentication failure (as for /login)
-
-### /username - change user username
-
-**POST**
-`{ session_id: [string], username: [string] }`
-
-**Note:** username is trimmed, must contain 1–32 characters, and must be unique. Existing sessions remain valid.
-
-#### Returns
+The username is trimmed and must be 1–32 characters. Existing sessions stay valid.
 
 * **200 OK** `{ username: [string] }`
-* **400 Bad Request** `{ message: [string] }`
-         <br>Invalid JSON or username
-* **401 Unauthorized** `{ message: [string] }`
-         <br>Authentication failure
-* **409 Conflict** `{ message: [string] }`
-         <br>Username already taken
+* **400 Bad Request**: invalid JSON or username
+* **401 Unauthorized**
+* **409 Conflict**: username already taken
+
+### /history - the user's hunts, most recently started first
+
+**POST** `{ session_id: [string] }`
+
+* **200 OK** `{ count: [integer], history: [array] }`, where each element is
+
+  `{ location_id: [integer], name: [string], photo_uri: [string], start_time: [date-time], end_time: [date-time or null], elapsed_time: [integer, seconds], completed: [boolean], tries: [integer] }`
+
+  `photo_uri` is the **stored photo key** (e.g. `./photos/name.jpg`), not a full URL.
+* **401 Unauthorized**
+
+### /profile - a user's profile
+
+**POST** `{ session_id: [string], username: [string] }`
+
+* **200 OK**
+
+  `{ name: [string], total_completed: [integer], total_hearts: [integer], search_rank: [integer], most_hearted: [array of Location], recently_completed: [array], quickest_completed: [array] }`
+
+  Each array has at most 5 elements, sorted best first.
+  `recently_completed` elements: `{ location_id, name, photo_uri, end_time }`.
+  `quickest_completed` elements: `{ location_id, name, photo_uri, elapsed_time }`.
+  `photo_uri` is the stored key, not a full URL.
+* **401 Unauthorized**
+* **404 Not Found**: no such user
+
+**Known issue:** the `search_rank` query is missing a `GROUP BY`, and
+`recently_completed.end_time` is read as an integer. On PostgreSQL (the
+deployed server) this endpoint fails with 500. The app doesn't use it.
 
 ## Gameplay Controller
 
-### /abandon - end the current hunt
-
-**POST** `{ }`
-
-#### Returns
-
-* **200 OK** `{ end_time: [formatted date string], elapsed_time: [integer (seconds)] }`
-* **418 I'm a teapot** `{ message: [string] }`
-         <br>User is not currently searching.
-
 ### /begin - start a hunt
 
-**POST** `{ location_id: [integer] }`
+**POST** `{ session_id: [string], location_id: [integer] }`
 
-#### Returns
+* **200 OK** `{ start_time: [date-time] }`. Starting a previously abandoned
+  hunt again resumes it; its time and try count carry on.
+* **404 Not Found**: no such location
+* **409 Conflict**: the user is already on a hunt. The message is a location
+  id as a string. **Known issue:** it is the *requested* location's id, not
+  the active hunt's.
+* **418 I'm a teapot**:
+  * `Can't search own location <id>`: the user submitted this location
+  * the user has already found this location
 
-* **200 OK** `{ start_time: [formatted date string] }`
-* **404 Not Found** `{ message: [string] }`
-         <br>Invalid location ID
-* **409 Conflict** `{ message: [string] }`
-         <br>User already enrolled in a hunt. The returned message is the
-         location_id (as a String) of the active hunt.
-* **418 I'm a teapot** `{ message: [string] }`
-         <br>Attempt made to begin a hunt for a previously completed location.
-         <br>Attempt made to begin a hunt for a location this user submitted.
+### /verify - check whether the player has found the spot
 
-### /verify - check win condition
+**POST** `{ session_id: [string], latitude: [number], longitude: [number] }`
 
-**POST**
-`{ latitude: [float], longitude: [float] }`
+The player must be within 18 m (about 50 ft) of the spot.
 
-#### Returns
+* **200 OK** `{ end_time: [date-time], elapsed: [integer, seconds] }`.
+  `elapsed` is the total time across all attempts at this spot.
+* **404 Not Found** `{ message: "Keep looking. It's around here somewhere." }`
+* **418 I'm a teapot**: the user is not on a hunt
 
-* **200 OK** `{ elapsed_time: [integer (seconds)] }`
-         <br>Correct location
-* **404 Not Found** `{ hint: [TBD] }`
-         <br>Incorrect location
-* **418 I'm a teapot** `{ message: [string] }`
-         <br>User is not currently searching.
+### /abandon - stop the current hunt
+
+**POST** `{ session_id: [string] }`
+
+The search record is kept, so the hunt can be started again later with `/begin`.
+
+* **200 OK** `{ end_time: [date-time], elapsed: [integer, seconds] }`.
+  If the user isn't on a hunt, this returns the numbers for their most
+  recent hunt without changing anything.
+* **404 Not Found**: the user has never started a hunt
 
 ## Location Controller
 
-### /heart - increase location ranking
+### /location - one location's public info
 
-**POST** `{ location_id: [integer] }`
+**POST** `{ session_id: [string], location_id: [integer] }`
 
-#### Returns
+* **200 OK**: a Location object
+* **404 Not Found**: no such location
 
-* **200 OK** `{ }`
-* **404 Not Found** `{ message: [string] }`
-         <br>Invalid location ID
-* **418 I'm a teapot** `{ message: [string] }`
-         <br>Attempt made to heart a location prior to having completed search.
+### /nearby - locations to hunt near a point
 
-### /location - location’s public info
+**POST** `{ session_id: [string], latitude: [number], longitude: [number], radius: [number, meters] }`
 
-**POST** `{ location_id: [integer] }`
+Excludes the user's **own** locations and moderated ones. Locations the user
+has already found **are** included, and their ids are listed in `completed`.
 
-#### Returns
+* **200 OK** `{ count: [integer], locations: [array of Location], completed_count: [integer], completed: [array of location ids] }`
 
-* **200 OK** `{ name: [string], hearts: [integer], submitter: [string], photoUri: [URI of location photo] }`
-* **404 Not Found** `{ message: [string] }`
-         <br>Invalid location ID
+### /heart - heart a location you have found
 
-### /nearby - nearby locations to potentially explore. excludes user's own submissions.
+**POST** `{ session_id: [string], location_id: [integer] }`
 
-**POST**
-`{ latitude: [float], longitude: [float], radius: [float; in meters] }`
+* **200 OK** `{}`
+* **404 Not Found**: no such location, or the user never hunted it
+* **418 I'm a teapot**: the user hasn't found this location yet
 
-#### Returns
+**Known issue:** there is no per-user limit; each call adds a heart.
 
-* **200 OK** `{ count: [integer], locations: [array of location objects, as from /location],
-         <br>completed_count: [integer], completed: [array of user's previously found location ids] }`
-
-### /submit - add a new location
+### /submit - post a new location
 
 **Content-Type: multipart/form-data**
 
-**POST**
- body: `{ name: [string; optional] }`
- bitmap: _image-file_
+* `body`: JSON `{ session_id: [string], name: [string, optional, max 32 characters] }`
+* `bitmap`: a JPEG photo with **GPS EXIF data**, at most `PHOTO_MAX_SIZE_MB` (15 MB by default)
 
-
-#### Returns
+The location is taken from the photo's GPS data. EXIF metadata is stripped
+before the photo is stored (S3, or `./photos` locally).
 
 * **200 OK** `{}`
-* **404 Not Found** `{ message: [string] }`
-         <br>No EXIF location data - retryable
-* **406 Not Accepted** `{ message: [string] }`
-         <br>error margin too large (location data too vague) - retryable
+* **401 Unauthorized**
+* **404 Not Found**: the photo has no usable GPS data
+
+**Known issue:** the server returns 200 even if saving the location to the
+database fails (e.g. a name over 32 characters on PostgreSQL).
 
 ## Leaderboard Controller
 
-#### /leaderboard - leaderboard of users sorted by some metric
+### /leaderboards - list the leaderboards
 
-**POST**
-`{ board_name: [string], limit: [integer; optional] }`
-
-#### Optional
-limit:	only return top n leaders (not specified (default): 10 / 0: all)
-
-#### Returns
-
-* **200 OK** `{ leaders: [{ username: [string], score: [integer] }] }`
-* **404 Not Found** `{ message: [string] }`
-         <br>Invalid board_name
-
-### /leaderboards - list of available leaderboards
-
-**POST** `{}`
-
-#### Returns
+**POST** `{ session_id: [string] }`
 
 * **200 OK** `{ count: [integer], board_names: [array of strings] }`
+  (`"Most Successful Hunters"`, `"Most Hearted Locations"`)
+
+### /leaderboard - one leaderboard
+
+**POST** `{ session_id: [string], board_name: [string], limit: [integer] }`
+
+`limit`: the top *n* rows; `0` returns every row. The app sends it as a string (`"10"`).
+
+* **200 OK** `{ leaders: [array] }`
+  * `"Most Successful Hunters"`: `{ username: [string], score: [integer, spots found] }`
+  * `"Most Hearted Locations"`: `{ id, name, photoUri, hearts, submitter }`. Here
+    `photoUri` is the **stored key**, not a full URL.
+* **404 Not Found**: no such board
+* **500 Internal Server Error**: `limit` missing or negative.
+  **Known issue:** omitting `limit` should default to 10 but fails instead.
+
+## Other
+
+### GET /status
+
+Health check. Returns `It works.` as plain text.
+
+### GET /photos/{file}
+
+Serves uploaded photos, **in local SQLite mode only** (not when S3 is configured).
