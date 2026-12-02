@@ -43,7 +43,7 @@ for others to find, heart the spots they enjoyed, and climb the leaderboards.
 
 ## Links
 
-* User guide: [doc/user_guide.md](doc/user_guide.md) (also in the app: Me → Settings → how to play)
+* User guide: from the mobile app: Me → Settings → how to play
 * API reference: [doc/api-ref-v1-draft.md](doc/api-ref-v1-draft.md)
 * Coding guidelines: [doc/coding-guidelines.md](doc/coding-guidelines.md)
 * CI runner setup: [doc/ci-on-attu.md](doc/ci-on-attu.md)
@@ -72,6 +72,7 @@ for others to find, heart the spots they enjoyed, and climb the leaderboards.
 | Maven | 3.9 or newer | backend (or use the bundled `apache-maven-3.10.0-bin.zip`, see [doc/build_backend.md](doc/build_backend.md)) |
 | `sqlite3` command-line tool | 3.x | creating the local database, and the backend tests |
 | Node.js | 22 (LTS) | mobile app |
+| jest | | mobile app testing |
 | Expo Go app | for **Expo SDK 58** | running the app on your phone (iOS App Store / Google Play) |
 | bash | any | the helper scripts (Linux, macOS or WSL on Windows) |
 
